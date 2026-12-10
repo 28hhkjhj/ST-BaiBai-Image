@@ -32,6 +32,28 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     vue(),
     {
+      // brotli 解码器的 wasm 以**固定文件名**随 dist 产出。
+      // 运行时按 `new URL('./brotli_dec_wasm_bg.wasm', import.meta.url)` 取,与 index.css 同一纪律:
+      // 不依赖 Vite 的资产 URL 重写(默认 base 会产出 `/assets/...` 这种绝对路径,在 ST 的
+      // /scripts/extensions/third-party/<插件>/dist/ 部署下必然 404)。
+      name: 'copy-brotli-wasm',
+      buildStart() {
+        const wasm = fs.readFileSync(
+          path.join(__dirname, 'node_modules/brotli-dec-wasm/pkg/brotli_dec_wasm_bg.wasm'),
+        );
+        this.emitFile({ type: 'asset', fileName: 'brotli_dec_wasm_bg.wasm', source: wasm });
+      },
+      generateBundle(_options, bundle) {
+        // 依赖内部还留着一条 `new URL('brotli_dec_wasm_bg.wasm', import.meta.url)` 回退引用,
+        // Vite 会因此再产出一份副本(名字去重成 brotli_dec_wasm_bg2.wasm,引用被改写成绝对的
+        // /brotli_dec_wasm_bg2.wasm)。我们始终显式传 module_or_path,那条回退是死代码 —— 删掉,
+        // 免得 dist 和安装包里白背 204 KB。
+        for (const fileName of Object.keys(bundle)) {
+          if (/brotli_dec_wasm_bg\d+\.wasm$/.test(fileName)) delete bundle[fileName];
+        }
+      },
+    },
+    {
       name: 'sillytavern-resolver',
       enforce: 'pre',
       resolveId(id) {

@@ -19,6 +19,7 @@
  * 的阻塞式接口准备的,本后端没有这个概念,加了只会凭白多一层等待。
  */
 
+import { decompressBrotli } from '@/backends/brotli';
 import type { ComfyImageResult } from '@/backends/comfyui';
 import { parseSize, pickSize, type Orientation, type SizePair } from '@/backends/size';
 
@@ -70,6 +71,78 @@ function isNetworkError(error: unknown): boolean {
 }
 
 /**
+ * TS 5.7 起 TypedArray 带 ArrayBufferLike 泛型,而 Blob/Response 只接受普通 ArrayBuffer 背书的实例。
+ * wasm 解码器返回的底层同样是普通 ArrayBuffer,故按事实收窄;真不是时才复制一份。
+ */
+function asBodyBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+  return bytes.buffer instanceof ArrayBuffer ? (bytes as Uint8Array<ArrayBuffer>) : new Uint8Array(bytes);
+}
+
+/** Web 自带的那三种(规范里没有 br)。用 Blob.stream() 喂进去,避免整段再复制一次。 */
+async function inflate(
+  bytes: Uint8Array<ArrayBuffer>,
+  format: 'gzip' | 'deflate' | 'deflate-raw',
+): Promise<Uint8Array<ArrayBuffer>> {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** 用新字节重建响应;`dropEncoding` = 已解压,必须删掉 content-encoding 与 content-length。 */
+function rebuildResponse(
+  source: Response,
+  bytes: Uint8Array<ArrayBuffer>,
+  dropEncoding: boolean,
+): Response {
+  const headers = new Headers(source.headers);
+  if (dropEncoding) {
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+  }
+  return new Response(bytes, { status: source.status, statusText: source.statusText, headers });
+}
+
+/**
+ * 解掉**转发通道**上残留的压缩体。
+ *
+ * 只对转发通道用:直连时浏览器已经把真实网络响应解压好了(而 `content-encoding` 头仍留在
+ * Response 上),照头再解一次会把可读正文解坏 —— 所以直连路径绝不调用本函数。
+ *
+ * 解码失败一律把已读到的原字节交还下游(不抛错):有的宿主可能已经解压却没删头,那时原字节
+ * 本就是可读的;真解不开时,下游的 JSON 报错会带上 content-encoding,足以定位。
+ */
+async function decodeProxyBody(response: Response): Promise<Response> {
+  const header = (response.headers.get('content-encoding') ?? '').trim().toLowerCase();
+  if (!header || header === 'identity') return response;
+
+  let bytes: Uint8Array<ArrayBuffer>;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch {
+    return response;
+  }
+
+  // 多个编码按声明顺序叠加,解码要倒着来
+  const encodings = header
+    .split(',')
+    .map(part => part.trim())
+    .filter(Boolean)
+    .reverse();
+  try {
+    let decoded: Uint8Array<ArrayBuffer> = bytes;
+    for (const encoding of encodings) {
+      if (encoding === 'br') decoded = asBodyBytes(await decompressBrotli(decoded));
+      else if (encoding === 'gzip' || encoding === 'deflate' || encoding === 'deflate-raw') {
+        decoded = await inflate(decoded, encoding);
+      } else throw new OpenAIImageError(`转发响应用了不认识的压缩编码:${encoding}`);
+    }
+    return rebuildResponse(response, decoded, true);
+  } catch (error) {
+    console.warn('[柏宝绘] 转发响应解压失败,按原字节交给下游', error);
+    return rebuildResponse(response, bytes, false);
+  }
+}
+
+/**
  * 请求通道:浏览器直连优先,被跨域拦下时回退**宿主转发路由** `/proxy/<url>`。
  *
  * 这条腿是必需的,不是优化:中转站普遍不发 CORS 头(实测 asia.nexavlinks.com 的预检
@@ -108,7 +181,8 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
       404,
     );
   }
-  return response;
+  // 宿主不解压转发体(见 decodeProxyBody),这一条腿必须在这里补上
+  return decodeProxyBody(response);
 }
 
 interface OpenAIImagesResponse {

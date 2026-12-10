@@ -1,6 +1,6 @@
 {
   "name": "st-baibai-image",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "vue-tsc": "^3.3.3"
   },
   "dependencies": {
+    "brotli-dec-wasm": "^2.3.2",
     "fflate": "^0.8.3",
     "vue": "^3.5.35"
   }

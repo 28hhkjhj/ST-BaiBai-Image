@@ -1,5 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+/**
+ * 解码器本体是 wasm(单测跑在 Node,没有那份 .wasm 资产),故整段替换成可控替身:
+ * 这里要锁的是「什么时候解、解完怎么交还下游」,不是第三方解码算法本身。
+ */
+vi.mock('./brotli', () => ({ decompressBrotli: vi.fn(async (bytes: Uint8Array) => bytes) }));
+
+import { decompressBrotli } from './brotli';
 import {
   generateOpenAIImage,
   openAIEndpoint,
@@ -25,10 +32,10 @@ function stubFetch(makeResponse: () => Response): Array<{ url: string; init?: Re
   return calls;
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...extra },
   });
 }
 
@@ -273,5 +280,81 @@ describe('压缩体被原样送到页面时的报错', () => {
     await expect(
       generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
     ).rejects.toThrow(/压缩体/);
+  });
+});
+
+/**
+ * 转发通道上残留的压缩体必须由插件自己解开:宿主(如 TauriTavern 的 /proxy)不解压转发体,
+ * 而 WebView 不解码被拦截的响应 —— 不解就是「不是 JSON」。
+ * 反向也必须锁住:**直连路径绝不能解**(浏览器已解压,但 content-encoding 头仍在,照头再解会解坏)。
+ */
+describe('转发通道的压缩体由插件自己解开', () => {
+  // 解码器替身的调用次数按用例清零,否则「直连不调它」那条断言会被前一个用例污染
+  beforeEach(() => vi.mocked(decompressBrotli).mockClear());
+
+  const payload = () => new TextEncoder().encode(JSON.stringify({ data: [{ b64_json: 'GGGG' }] }));
+
+  /** 直连抛 TypeError(浏览器 CORS 拦截的形态),转发路由回给定的响应。 */
+  function stubProxyResponse(make: () => Response) {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (url.startsWith('http')) throw new TypeError('Failed to fetch');
+      return make();
+    });
+    return calls;
+  }
+
+  async function gzipBytes(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  it('gzip:解压后照常出图,且解压头被删掉', async () => {
+    const gz = await gzipBytes(payload());
+    stubProxyResponse(
+      () =>
+        new Response(gz.slice(), {
+          headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+        }) as Response,
+    );
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.url).toBe('data:image/png;base64,GGGG');
+  });
+
+  it('br:交给自带解码器(Web 平台没有 br)', async () => {
+    stubProxyResponse(
+      () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'br' },
+        }),
+    );
+    vi.mocked(decompressBrotli).mockImplementationOnce(async () => payload());
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.url).toBe('data:image/png;base64,GGGG');
+  });
+
+  it('直连响应即使带着 content-encoding 头也不解压(浏览器已经解过了)', async () => {
+    vi.stubGlobal('fetch', async () =>
+      jsonResponse({ data: [{ b64_json: 'HHHH' }] }, 200, { 'Content-Encoding': 'gzip' }),
+    );
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.url).toBe('data:image/png;base64,HHHH');
+    expect(vi.mocked(decompressBrotli)).not.toHaveBeenCalled();
+  });
+
+  it('解压失败时把原字节交还下游,由 JSON 报错点出 content-encoding', async () => {
+    stubProxyResponse(
+      () =>
+        new Response('not really brotli', {
+          headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'br' },
+        }),
+    );
+    vi.mocked(decompressBrotli).mockImplementationOnce(async () => {
+      throw new Error('bad brotli');
+    });
+    await expect(generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' })).rejects.toThrow(
+      /content-encoding: br/,
+    );
   });
 });
