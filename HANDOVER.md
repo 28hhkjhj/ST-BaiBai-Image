@@ -21,6 +21,7 @@
 | 0.3.15 | `20c165a` | 转发两种写法都试（编码优先）+ 识别宿主的 SPA 兜底页 + 报错带上本机版本 | 宿主缺 `/proxy` 路由时，未命中请求会以 200 返回前端首页（831 KB HTML），冒充成响应 |
 | 0.3.16 | `c051d1f` | b64 载荷按魔数判 PNG/JPEG/WEBP | 实测 `img.pipiwangcom.com` 的 image-2 回 JPEG，而原实现把 b64 分支写死 `image/png`，会让 JPEG 以 `.png` 扩展名落盘 |
 | 0.3.17 | `6221a04` | 中转站渠道增加**预设**（地址 + Key + 模型整套切换）+ 三条内置预设 | 几个站换着用，原来换一次要重填地址/Key/模型三处 |
+| 0.3.18 | 本次 | 预设增加 **NSFW 开关**（`nsfw: true`），只有 pipi image-2 默认开 | 那是 pipi 智绘 Grok image-2 的专用参数；非标准字段，只在显式开启时才发，免得把不认它的站打 400 |
 
 （`1dc3f8e` 是纯类型标注修正，不影响产物。）
 
@@ -31,17 +32,23 @@
 
 **内置预设（只读、不入 settings、随插件版本更新）**：
 
-| 预设 | 站点 | 模型 | 备注 |
-|---|---|---|---|
-| NexaVlinks(Asia) | `asia.nexavlinks.com` | `gpt-image-2.6-flare` | **不发 CORS**，必须走 `/proxy` 转发 |
-| pipi 网 · image-2 | `img.pipiwangcom.com` | `image-2` | 发完整 CORS，**直连即可**；回 JPEG |
-| pipi 网 · image-1 | `img.pipiwangcom.com` | `image-1` | 同上；回 PNG，且**不理会请求尺寸** |
+| 预设 | 站点 | 模型 | NSFW | 备注 |
+|---|---|---|---|---|
+| NexaVlinks(Asia) | `asia.nexavlinks.com` | `gpt-image-2.6-flare` | 关 | **不发 CORS**，必须走 `/proxy` 转发 |
+| pipi 网 · image-2 | `img.pipiwangcom.com` | `image-2` | **开** | 发完整 CORS，**直连即可**；回 JPEG；`nsfw=true` 仅 1K 纯文生图支持 |
+| pipi 网 · image-1 | `img.pipiwangcom.com` | `image-1` | 关 | 同上；回 PNG；站方说明 image-1（GPT）**不支持 nsfw** |
 
 **两条已知的渠道特性**（实测，别当下 bug 报）：
 
 1. **尺寸普遍不被严格遵守**：image-1 请求 1024×1024 实际回 1254×1254；image-2 请求 832×1216 实际回
    832×1248。响应里连 `size` 回显都没有。故尺寸与画幅锁留在**渠道级**、不随预设走。
 2. **返回格式会变**：同一个站不同模型可能回 PNG 或 JPEG；b64 分支已按魔数判格式。
+3. **`nsfw` 是 pipi 的专用非标准参数**：站方说明 image-2（Grok）的 `nsfw=true` 仅支持 **1K 纯文生图**，
+   携带 `image`/`images` 参考图或走 `/images/edits` 会直接 400（本后端本来就是纯文生图，故安全）。
+   实测 `nsfw=true` + `resolution=1k` 与 `nsfw=true` + `b64_json` + `832×1216` 都是 200 正常出图。
+   因为是非标准字段，实现上**只在预设显式开启时才发送**；NexaVlinks 收到它会直接忽略（实测 200）。
+4. **`resolution` 参数也别信**：请求 `resolution=4k` 实测回的是 **768×1152**（比 1K 那张还小，
+   而且方图请求回了竖构图）——站方对 `size`/`resolution` 的处理都相当随意，详见上一条。
 
 ## 4. 后续要改，从哪下手（落点索引）
 

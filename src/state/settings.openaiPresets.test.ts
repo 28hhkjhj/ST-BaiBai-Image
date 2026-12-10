@@ -151,3 +151,44 @@ describe('中转站预设 · 脏数据与悬空 id', () => {
     expect(mod.settings.openai.presets).toEqual([]);
   });
 });
+
+describe('中转站预设 · NSFW 开关(只属于支持它的那条预设)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubGlobal('toastr', { info: vi.fn(), success: vi.fn(), error: vi.fn() });
+    vi.stubGlobal('window', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
+  });
+
+  it('内置:只有 pipi image-2 开着,其余关(别的站不认这个非标准参数)', async () => {
+    const mod = await hydrateWithOpenAI(undefined);
+    const byId = new Map(mod.BUILTIN_OPENAI_PRESETS.map(p => [p.id, p]));
+    expect(byId.get('bi_openai_pipi_image2')?.nsfw).toBe(true);
+    expect(byId.get('bi_openai_pipi_image1')?.nsfw).toBe(false);
+    expect(byId.get('bi_openai_nexa')?.nsfw).toBe(false);
+  });
+
+  it('activeOpenAIConn 把开关带出去(后端据此决定发不发那个字段)', async () => {
+    const mod = await hydrateWithOpenAI(undefined);
+    expect(mod.activeOpenAIConn().nsfw).toBe(false); // 默认选中 NexaVlinks
+    mod.settings.openai.activePresetId = 'bi_openai_pipi_image2';
+    expect(mod.activeOpenAIConn().nsfw).toBe(true);
+  });
+
+  it('新预设默认关;只认显式 true(缺字段与脏值一律关)', async () => {
+    const mod = await hydrateWithOpenAI({
+      presets: [{ id: 'oap_a', name: 'A', url: 'https://a', key: 'k', model: 'image-2' }],
+    });
+    expect(mod.settings.openai.presets[0].nsfw).toBe(false);
+    expect(mod.newOpenAIPreset().nsfw).toBe(false);
+
+    vi.resetModules();
+    const dirty = await hydrateWithOpenAI({
+      presets: [
+        { id: 'oap_t', name: 'T', url: 'https://t', key: 'k', model: 'm', nsfw: true },
+        { id: 'oap_f', name: 'F', url: 'https://f', key: 'k', model: 'm', nsfw: 'yes' },
+      ],
+    });
+    expect(dirty.settings.openai.presets[0].nsfw).toBe(true);
+    expect(dirty.settings.openai.presets[1].nsfw).toBe(false);
+  });
+});

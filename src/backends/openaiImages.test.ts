@@ -447,3 +447,26 @@ describe('b64 载荷按魔数判格式', () => {
     expect(result.format).toBe('webp');
   });
 });
+
+/**
+ * nsfw 是 pipi 智绘 Grok image-2 的专用非标准参数。它只应在预设显式开启时出现:
+ * 其它站不认这个字段(实测 NexaVlinks 忽略,但严格的站会 400),所以「关 = 完全不发」。
+ */
+describe('NSFW 字段按预设开关决定发不发', () => {
+  it('开着 → 请求体带 nsfw: true', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await generateOpenAIImage({ ...conn, nsfw: true }, { prompt: 'x', size: 'portrait' });
+    expect(sentBody(calls[0])).toMatchObject({ nsfw: true });
+  });
+
+  it('关着或缺省 → 请求体里根本没有这个键', async () => {
+    const off = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await generateOpenAIImage({ ...conn, nsfw: false }, { prompt: 'x', size: 'portrait' });
+    expect(Object.keys(sentBody(off[0]))).not.toContain('nsfw');
+
+    vi.unstubAllGlobals();
+    const absent = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(Object.keys(sentBody(absent[0]))).not.toContain('nsfw');
+  });
+});

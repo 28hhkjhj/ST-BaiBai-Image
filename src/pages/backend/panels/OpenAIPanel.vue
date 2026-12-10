@@ -50,6 +50,7 @@ function duplicateActive(): void {
   copy.url = source.url;
   copy.key = source.key;
   copy.model = source.model;
+  copy.nsfw = source.nsfw;
   settings.openai.presets.push(copy);
   settings.openai.activePresetId = copy.id;
 }
@@ -128,6 +129,15 @@ async function onTestConnection(): Promise<void> {
             <div class="bbi-field-head"><span class="bbi-field-label">模型名</span></div>
             <input class="bbi-input" type="text" :value="active.model" readonly />
           </div>
+          <div class="bbi-field">
+            <div class="bbi-field-head"><span class="bbi-field-label">NSFW</span></div>
+            <input
+              class="bbi-input"
+              type="text"
+              :value="active.nsfw ? '开 —— 请求会带上 nsfw=true' : '关 —— 不发送该参数'"
+              readonly
+            />
+          </div>
           <p class="bbi-field-hint">
             内置预设随插件版本更新、不可编辑。要改 Key 或站点,复制一份再改。
           </p>
@@ -160,6 +170,18 @@ async function onTestConnection(): Promise<void> {
             <div class="bbi-field-head"><span class="bbi-field-label">模型名</span></div>
             <input class="bbi-input" type="text" v-model="editing.model" placeholder="如 image-2" spellcheck="false" />
           </div>
+          <label class="bbi-switch-row">
+            <span class="bbi-field-label">
+              NSFW
+              <small class="oa-sub">开启后请求带上 nsfw=true</small>
+            </span>
+            <input v-model="editing.nsfw" type="checkbox" class="bbi-checkbox" />
+          </label>
+          <p class="bbi-field-hint">
+            只有 pipi 智绘的 <b>image-2(Grok)</b> 支持这个开关(其说明:仅 1K 纯文生图支持)。
+            它是非标准参数,别的站不认——实测 NexaVlinks 会直接忽略,但严格的站可能报 400,
+            所以默认关,只给需要的那条预设开。
+          </p>
         </template>
 
         <div class="oa-actions">
@@ -276,6 +298,12 @@ async function onTestConnection(): Promise<void> {
   padding: 4px 12px;
   font-size: 12.5px;
   border-radius: 6px;
+}
+.oa-sub {
+  display: block;
+  font-size: 11.5px;
+  opacity: 0.65;
+  font-weight: 400;
 }
 .oa-tag {
   margin-left: auto;

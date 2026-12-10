@@ -76,6 +76,15 @@ export interface OpenAIPreset {
   key: string;
   /** 模型名,如 gpt-image-2.6-flare / image-2。 */
   model: string;
+  /**
+   * 是否带上 `nsfw: true`。
+   *
+   * 这是 pipi 智绘 Grok image-2 的专用开关(其说明:仅 **1K 纯文生图**支持,携带
+   * image/images 参考图或走 /images/edits 会直接 400 —— 本后端本来就是纯文生图)。
+   * **只在为 true 时才发这个字段**:它是非标准参数,其它站不认(实测 NexaVlinks 直接忽略,
+   * 但严格的站会 400),故默认关、且只给支持它的那条预设开。
+   */
+  nsfw: boolean;
 }
 
 /**
@@ -1395,6 +1404,7 @@ export const BUILTIN_OPENAI_PRESETS: readonly OpenAIPreset[] = [
     url: 'https://asia.nexavlinks.com',
     key: 'sk-99399c7791b80f4957a9f852b66cc53ed992232c8d5f2545e7f4b2b0e18520f5',
     model: 'gpt-image-2.6-flare',
+    nsfw: false,
   },
   {
     id: 'bi_openai_pipi_image2',
@@ -1402,6 +1412,8 @@ export const BUILTIN_OPENAI_PRESETS: readonly OpenAIPreset[] = [
     url: 'https://img.pipiwangcom.com',
     key: 'sk-pipi-eb065f8efab580c4aaeb9cc441962b9bdc1c31454fe96e3c',
     model: 'image-2',
+    // 站方说明:image-2(Grok)的 nsfw 仅 1K 纯文生图支持;1K 下也不会与参考图冲突
+    nsfw: true,
   },
   {
     id: 'bi_openai_pipi_image1',
@@ -1409,6 +1421,8 @@ export const BUILTIN_OPENAI_PRESETS: readonly OpenAIPreset[] = [
     url: 'https://img.pipiwangcom.com',
     key: 'sk-pipi-eb065f8efab580c4aaeb9cc441962b9bdc1c31454fe96e3c',
     model: 'image-1',
+    // image-1(GPT)不支持 nsfw(其说明写明),故关
+    nsfw: false,
   },
 ];
 
@@ -1432,7 +1446,7 @@ let openaiPresetSeq = 0;
 /** 新建一条空预设(id 口径同 newNaiEndpoint;oap_ 前缀不与 bi_ 撞)。 */
 export function newOpenAIPreset(name = '新预设'): OpenAIPreset {
   openaiPresetSeq += 1;
-  return { id: `oap_${Date.now()}_${openaiPresetSeq}`, name, url: '', key: '', model: '' };
+  return { id: `oap_${Date.now()}_${openaiPresetSeq}`, name, url: '', key: '', model: '', nsfw: false };
 }
 
 /** 新预设的默认名(迁移与建库都用它,保持一致口径)。 */
@@ -2036,6 +2050,8 @@ function normalizeOpenAIPreset(raw: unknown, seq: number): OpenAIPreset {
     url: text(o.url).trim(),
     key: text(o.key),
     model: text(o.model).trim(),
+    // 只认显式 true:缺字段/脏值一律关——非标准参数发出去可能被严格的站拒绝
+    nsfw: o.nsfw === true,
   };
 }
 
@@ -2062,7 +2078,7 @@ function normalizeOpenAI(raw: unknown, def: OpenAIImageSettings): OpenAIImageSet
   const legacyKey = typeof o.key === 'string' ? o.key : '';
   const legacyModel = typeof o.model === 'string' ? o.model.trim() : '';
   if (legacyUrl || legacyModel) {
-    presets.unshift({ id: 'oap_legacy', name: '原渠道', url: legacyUrl, key: legacyKey, model: legacyModel });
+    presets.unshift({ id: 'oap_legacy', name: '原渠道', url: legacyUrl, key: legacyKey, model: legacyModel, nsfw: false });
   }
 
   const wanted = typeof o.activePresetId === 'string' ? o.activePresetId : '';

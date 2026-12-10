@@ -27,6 +27,8 @@ export interface OpenAIImageConn extends SizePair {
   url: string;
   key: string;
   model: string;
+  /** 为 true 才带上 `nsfw: true`(pipi 智绘 Grok image-2 专用;非标准参数,默认不发)。 */
+  nsfw?: boolean;
 }
 
 /** 与 NaiError / ComfyUIError 同款:带 status,便于上层按「配置错误 / 限流」分流。 */
@@ -409,6 +411,8 @@ export async function generateOpenAIImage(
       size: `${px.width}x${px.height}`,
       // 实测该站支持;不支持时会退回 data[0].url,extractImage 已兜住。
       response_format: 'b64_json',
+      // 非标准字段,只在预设显式开启时才带(严格的站收到不认识的参数会 400)
+      ...(conn.nsfw ? { nsfw: true } : {}),
     }),
     signal,
   });
