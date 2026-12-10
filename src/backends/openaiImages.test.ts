@@ -235,3 +235,43 @@ describe('跨域被拦时回退宿主转发路由 /proxy', () => {
     expect(calls[0].url.startsWith('https://')).toBe(true);
   });
 });
+
+/**
+ * TauriTavern 的 /proxy 会把目标的 content-encoding 逐字复制给页面,而 WebView 不解码
+ * 被拦截的响应 —— 中转站回 Brotli 时,JSON.parse 读到的就是压缩字节。
+ * 这里锁住「错误必须点出 content-encoding」,否则这个故障根本没有可排查的线索。
+ */
+describe('压缩体被原样送到页面时的报错', () => {
+  it('JSON 解析失败时点出 content-encoding 与 body 开头', async () => {
+    vi.stubGlobal('fetch', async () =>
+      new Response('�\u000b\u0001\u0002binary-brotli', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'br' },
+      }),
+    );
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/content-encoding: br/);
+  });
+
+  it('测试连接不再把解析失败静默吞掉', async () => {
+    vi.stubGlobal('fetch', async () =>
+      new Response('not json at all', {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
+      }),
+    );
+    await expect(testOpenAIConnection(conn)).rejects.toThrow(/content-encoding: gzip/);
+  });
+
+  it('下载图片时若仍是压缩体,直接报错而不是存一张坏图', async () => {
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.startsWith('https://cdn.example.com')
+        ? new Response('binary', { status: 200, headers: { 'Content-Encoding': 'br' } })
+        : jsonResponse({ data: [{ url: 'https://cdn.example.com/a.png' }] }),
+    );
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/压缩体/);
+  });
+});

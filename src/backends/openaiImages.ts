@@ -116,6 +116,36 @@ interface OpenAIImagesResponse {
 }
 
 /**
+ * 读 JSON,失败时把「到底收到了什么」一并报出来。
+ *
+ * 这类故障只说「不是 JSON」是没法排查的。最典型的一种:
+ * TauriTavern 的 `/proxy` 把目标的 `content-encoding` 逐字复制给页面,而 WebView
+ * **不解码被拦截的响应**(Chromium 只对真实网络响应做内容解码),于是压缩体原样送达,
+ * JSON.parse 读到的是二进制。其 reqwest 又是 `default-features = false`(没开任何解压 feature),
+ * 中转站回 Brotli 时就是这种情况 —— 所以错误里必须点出 content-encoding。
+ */
+async function readJson<T>(response: Response, label: string): Promise<T> {
+  const contentType = response.headers.get('content-type') ?? '';
+  const encoding = response.headers.get('content-encoding') ?? '';
+  const raw = await response.text().catch(() => '');
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    // 控制引用:只留可打印字符,免得整段二进制灌进 toast
+    const head = raw.slice(0, 100).replace(/[^ -~\n]/g, '.');
+    const hint = encoding
+      ? `响应带了 content-encoding: ${encoding},而宿主转发把压缩体原样送到了页面(WebView 不解码被拦截的响应)。` +
+        '这是 TauriTavern 的 /proxy 已知缺陷;可请中转站开启 CORS 后走直连,或等 TauriTavern 修复。'
+      : '';
+    throw new OpenAIImageError(
+      `${label}:响应不是 JSON(content-type: ${contentType || '无'},共 ${raw.length} 字节,开头「${head}」)。${hint}`,
+      response.status,
+    );
+  }
+}
+
+
+/**
  * 从响应里取出图片。优先 b64_json(内联字节,无跨域问题);
  * 取不到再回落 url——那条 URL 在站方自己的 CDN 上,浏览器直连可能被 CORS 挡,
  * 故按 blob 下载后再交给 object URL,并把 revoke 一并交出去(与直连 ComfyUI 同款)。
@@ -137,6 +167,14 @@ async function extractImage(data: OpenAIImagesResponse, signal?: AbortSignal): P
   // 站方 CDN 通常同样不发 CORS 头,故走同一条通道(另一来源 = TauriTavern 会再弹一次授权)
   const response = await proxyFetch(remote, { signal });
   if (!response.ok) throw await httpError(response, '下载中转站返回的图片失败');
+  const encoding = response.headers.get('content-encoding') ?? '';
+  if (encoding) {
+    // 同一个转发缺陷:压缩体原样送到页面,blob() 拿到的是坏字节,存盘就是一张损坏的图
+    throw new OpenAIImageError(
+      `下载图片时响应仍是压缩体(content-encoding: ${encoding}),宿主转发未解压;直接存盘只会得到损坏的文件。`,
+      response.status,
+    );
+  }
   const blob = await response.blob();
   const raw = (blob.type.split('/').pop() || 'png').toLowerCase();
   const format = raw === 'jpeg' ? 'jpg' : raw;
@@ -164,10 +202,8 @@ export async function testOpenAIConnection(
     signal,
   });
   if (!response.ok) throw await httpError(response, '连接中转站失败');
-  const data = (await response.json().catch(() => null)) as
-    | { data?: Array<{ id?: unknown }> }
-    | null;
-  const ids = Array.isArray(data?.data)
+  const data = await readJson<{ data?: Array<{ id?: unknown }> }>(response, '读取模型列表失败');
+  const ids = Array.isArray(data.data)
     ? data.data.flatMap(item => (typeof item?.id === 'string' ? [item.id] : []))
     : [];
   const model = conn.model.trim();
@@ -212,7 +248,6 @@ export async function generateOpenAIImage(
     signal,
   });
   if (!response.ok) throw await httpError(response, '中转站出图失败');
-  const data = (await response.json().catch(() => null)) as OpenAIImagesResponse | null;
-  if (!data) throw new OpenAIImageError('中转站返回的不是 JSON');
+  const data = await readJson<OpenAIImagesResponse>(response, '中转站出图响应无法解析');
   return extractImage(data, signal);
 }
