@@ -173,3 +173,65 @@ describe('testOpenAIConnection', () => {
     await expect(testOpenAIConnection(conn)).rejects.toMatchObject({ status: 403 });
   });
 });
+
+/**
+ * 中转站普遍不发 CORS 头,浏览器直连必挂 —— 这条腿只能靠宿主转发路由。
+ * 单测跑在 Node 里没有跨域,故用「直连抛 TypeError」模拟浏览器的拦截。
+ */
+describe('跨域被拦时回退宿主转发路由 /proxy', () => {
+  /** 直连抛 TypeError(浏览器 CORS 拦截的形态),转发路由正常响应。 */
+  function stubBlockedDirect(proxyResponse: () => Response) {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (url.startsWith('http')) throw new TypeError('Failed to fetch');
+      return proxyResponse();
+    });
+    return calls;
+  }
+
+  it('出图走 /proxy,且目标地址被百分号编码', async () => {
+    const calls = stubBlockedDirect(() => jsonResponse({ data: [{ b64_json: 'DDDD' }] }));
+    const result = await generateOpenAIImage(conn, { prompt: '1girl', size: 'portrait' });
+
+    expect(result.url).toBe('data:image/png;base64,DDDD');
+    expect(calls[0]).toBe('https://relay.example.com/v1/images/generations');
+    expect(calls[1]).toBe('/proxy/https://relay.example.com/v1/images/generations');
+  });
+
+  it('测试连接同样走 /proxy', async () => {
+    const calls = stubBlockedDirect(() => jsonResponse({ data: [{ id: 'gpt-image-2.6-flare' }] }));
+    const result = await testOpenAIConnection(conn);
+    expect(result.message).toContain('连接正常');
+    expect(calls[1]).toBe('/proxy/https://relay.example.com/v1/models');
+  });
+
+  it('用户主动取消不换通道(AbortError 直接抛出)', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      throw new DOMException('已取消', 'AbortError');
+    });
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('转发路由返回 404(酒馆没开 /proxy)时给出可操作的提示', async () => {
+    stubBlockedDirect(() => new Response('CORS proxy is disabled.', { status: 404 }));
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toMatchObject({ status: 404 });
+    await expect(generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' })).rejects.toThrow(
+      /proxy/,
+    );
+  });
+
+  it('直连成功就不走转发(不产生多余请求)', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'EEEE' }] }));
+    await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url.startsWith('https://')).toBe(true);
+  });
+});

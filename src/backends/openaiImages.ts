@@ -63,6 +63,54 @@ async function httpError(response: Response, label: string): Promise<OpenAIImage
   );
 }
 
+/** 只有「请求根本没送出去」才算网络级失败:HTTP 状态错误是后端的真实反馈,换通道结果一样。 */
+function isNetworkError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'AbortError') return false;
+  return error instanceof TypeError;
+}
+
+/**
+ * 请求通道:浏览器直连优先,被跨域拦下时回退**宿主转发路由** `/proxy/<url>`。
+ *
+ * 这条腿是必需的,不是优化:中转站普遍不发 CORS 头(实测 asia.nexavlinks.com 的预检
+ * 直接 403),浏览器里带 Authorization 的跨域请求必挂 —— 而单测跑在 Node 里没有跨域,
+ * 只看单测是发现不了的。宿主转发由进程代发请求,不受同源策略约束:
+ * - TauriTavern(Rust 后端):有 `/proxy/*` 兼容路由,首次访问某个来源会弹原生授权对话框
+ *   (「允许连接到自定义端点?」→「信任并连接」);该路由在 2026.11.16 的 Canary 才加入;
+ * - SillyTavern(Node 后端):`/proxy/:url(*)` 需要 config.yaml 里 `enableCorsProxy: true`
+ *   (或 `--corsProxy`),否则该路由固定返回 404 + 「CORS proxy is disabled」。
+ *
+ * 与 ComfyUI 后端同一套纪律:直连成功就不走转发(无探测、无缓存过期问题)。
+ */
+async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (!isNetworkError(error)) throw error;
+  }
+
+  let response: Response;
+  try {
+    // 同源相对路径:由页面所在宿主接管。
+    // 用**原始 URL**而非 encodeURIComponent:TauriTavern 两种写法都认(它会 decodeURIComponent),
+    // 而 Node 版 ST 的 /proxy 是否解码要看实现,原始形式在两边都成立;
+    // 本后端的请求没有 query/fragment,不会被外层 URL 解析吃掉。
+    response = await fetch(`/proxy/${url}`, init);
+  } catch (error) {
+    if (!isNetworkError(error)) throw error;
+    throw new OpenAIImageError(
+      '浏览器直连被跨域拦截,宿主转发路由也连不上。TauriTavern 需要 2026.11.16 之后的构建;SillyTavern 需要在 config.yaml 打开 enableCorsProxy。',
+    );
+  }
+  if (response.status === 404) {
+    throw new OpenAIImageError(
+      '宿主转发路由返回 404:可能是本机酒馆没有 /proxy(TauriTavern 需 2026.11.16+ 构建;SillyTavern 需 config.yaml 里 enableCorsProxy: true),也可能是接口路径写错。',
+      404,
+    );
+  }
+  return response;
+}
+
 interface OpenAIImagesResponse {
   data?: Array<{ b64_json?: unknown; url?: unknown }>;
 }
@@ -86,7 +134,8 @@ async function extractImage(data: OpenAIImagesResponse, signal?: AbortSignal): P
 
   const remote = typeof first?.url === 'string' ? first.url : '';
   if (!remote) throw new OpenAIImageError('中转站未返回图片数据');
-  const response = await fetch(remote, { signal });
+  // 站方 CDN 通常同样不发 CORS 头,故走同一条通道(另一来源 = TauriTavern 会再弹一次授权)
+  const response = await proxyFetch(remote, { signal });
   if (!response.ok) throw await httpError(response, '下载中转站返回的图片失败');
   const blob = await response.blob();
   const raw = (blob.type.split('/').pop() || 'png').toLowerCase();
@@ -110,7 +159,7 @@ export async function testOpenAIConnection(
 ): Promise<{ message: string }> {
   if (!conn.url.trim()) throw new OpenAIImageError('请先填写中转站接口地址');
   if (!conn.key.trim()) throw new OpenAIImageError('请先填写 API Key');
-  const response = await fetch(openAIEndpoint(conn.url, 'models'), {
+  const response = await proxyFetch(openAIEndpoint(conn.url, 'models'), {
     headers: requestHeaders(conn.key),
     signal,
   });
@@ -149,7 +198,7 @@ export async function generateOpenAIImage(
   const prompt = values.prompt.trim();
   if (!prompt) throw new OpenAIImageError('提示词为空,无法出图');
 
-  const response = await fetch(openAIEndpoint(conn.url), {
+  const response = await proxyFetch(openAIEndpoint(conn.url), {
     method: 'POST',
     headers: requestHeaders(conn.key),
     body: JSON.stringify({
