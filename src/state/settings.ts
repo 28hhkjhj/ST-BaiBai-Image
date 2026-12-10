@@ -61,18 +61,37 @@ export interface BackendConn {
 }
 
 /**
+ * 一条中转站预设:站点地址 + API Key + 模型名,整套切换。
+ *
+ * 尺寸与画幅锁**不随预设走**,留在渠道级:这类站普遍不严格遵守尺寸(实测
+ * img.pipiwangcom.com 的 image-1 请求 1024×1024、实际回 1254×1254),
+ * 按预设各分一份只会让人以为切预设能改画幅。
+ */
+export interface OpenAIPreset {
+  id: string;
+  name: string;
+  /** 站点根地址(自动补 /v1/images/generations)。 */
+  url: string;
+  /** 站方签发的 API Key。 */
+  key: string;
+  /** 模型名,如 gpt-image-2.6-flare / image-2。 */
+  model: string;
+}
+
+/**
  * 「中转站」生图渠道:OpenAI Images 兼容接口(实现见 backends/openaiImages.ts)。
  *
- * 复用 BackendConn 的 url + 横竖尺寸(同一套 size.ts 口径),只另加 Key / 模型名 /
- * 画幅锁。地址与 Key 出厂即内置(见 openaiDefaults),开箱不必手填。
+ * 连接三要素(地址 / Key / 模型)以**预设为唯一真源**:面板上改的、出图时用的、存的都是同一条
+ * 预设,不存在「渠道级字段」与「预设」两份值互相覆盖的问题。
+ * BackendConn 只剩横竖尺寸在用;其 url 退化为存量迁移来源,迁完即为空串。
  */
 export interface OpenAIImageSettings extends BackendConn {
-  /** API Key(站方签发,像 NAI 一样随渠道条目走)。 */
-  key: string;
-  /** 模型名,如 gpt-image-2.6-flare。 */
-  model: string;
   /** 画幅锁:'auto' = 按 tag 判定的方向,否则一律出该方向。 */
   orientationLock: OrientationLock;
+  /** 用户自建预设(允许为空;内置预设不入库,见 BUILTIN_OPENAI_PRESETS)。 */
+  presets: OpenAIPreset[];
+  /** 当前选中的预设 id;悬空时回落(用户库 → 内置库 → 第一条用户预设 → 内置第一条)。 */
+  activePresetId: string;
 }
 
 /**
@@ -1364,22 +1383,56 @@ function backendDefaults(url: string): BackendConn {
   };
 }
 
-/* —— 中转站(OpenAI Images 兼容)渠道的出厂默认 ——
-   地址与 Key 直接内置:该渠道属于「用户自备的中转站」,每台设备手填一遍没意义。
-   ⚠ 改了这里必须重打 dist 并升 package.json 版本号,否则 manifest 的 ?ver= 缓存戳不变,
-   ST 端会继续加载浏览器缓存里的旧包,改动等于没生效。
-   ⚠ Key 会进 git 历史与 dist/index.js:本仓库一旦对外分享,请先轮换这个 Key。 */
-const DEFAULT_OPENAI_URL = 'https://asia.nexavlinks.com';
-const DEFAULT_OPENAI_KEY = 'sk-99399c7791b80f4957a9f852b66cc53ed992232c8d5f2545e7f4b2b0e18520f5';
-const DEFAULT_OPENAI_MODEL = 'gpt-image-2.6-flare';
+/* —— 中转站(OpenAI Images 兼容)的内置预设 ——
+   只读、不入 settings、随插件版本更新(同 BUILTIN_NAI_ARTISTS 的口径):换 Key 或加站点时,
+   升级插件即可生效,不会被冻在用户的 settings.json 里。
+   id 恒为 `bi_` 前缀,与用户预设 `oap_` 永不撞。
+   ⚠ Key 会进 git 历史与 dist/index.js:本仓库对外分享前请先轮换,并在用户预设里换新 Key。 */
+export const BUILTIN_OPENAI_PRESETS: readonly OpenAIPreset[] = [
+  {
+    id: 'bi_openai_nexa',
+    name: 'NexaVlinks(Asia)',
+    url: 'https://asia.nexavlinks.com',
+    key: 'sk-99399c7791b80f4957a9f852b66cc53ed992232c8d5f2545e7f4b2b0e18520f5',
+    model: 'gpt-image-2.6-flare',
+  },
+  {
+    id: 'bi_openai_pipi_image2',
+    name: 'pipi 网 · image-2',
+    url: 'https://img.pipiwangcom.com',
+    key: 'sk-pipi-eb065f8efab580c4aaeb9cc441962b9bdc1c31454fe96e3c',
+    model: 'image-2',
+  },
+  {
+    id: 'bi_openai_pipi_image1',
+    name: 'pipi 网 · image-1',
+    url: 'https://img.pipiwangcom.com',
+    key: 'sk-pipi-eb065f8efab580c4aaeb9cc441962b9bdc1c31454fe96e3c',
+    model: 'image-1',
+  },
+];
+
+/** 内置预设只读:面板据此禁止改名 / 改字段 / 删除,自定义只能「复制为我的预设」。 */
+export function isBuiltinOpenAIPreset(id: string): boolean {
+  return BUILTIN_OPENAI_PRESETS.some(preset => preset.id === id);
+}
 
 function openaiDefaults(): OpenAIImageSettings {
   return {
-    ...backendDefaults(DEFAULT_OPENAI_URL),
-    key: DEFAULT_OPENAI_KEY,
-    model: DEFAULT_OPENAI_MODEL,
+    // url 只作存量迁移来源,新装即空串——连接三要素在预设里
+    ...backendDefaults(''),
     orientationLock: 'auto',
+    presets: [],
+    activePresetId: BUILTIN_OPENAI_PRESETS[0].id,
   };
+}
+
+let openaiPresetSeq = 0;
+
+/** 新建一条空预设(id 口径同 newNaiEndpoint;oap_ 前缀不与 bi_ 撞)。 */
+export function newOpenAIPreset(name = '新预设'): OpenAIPreset {
+  openaiPresetSeq += 1;
+  return { id: `oap_${Date.now()}_${openaiPresetSeq}`, name, url: '', key: '', model: '' };
 }
 
 /** 新预设的默认名(迁移与建库都用它,保持一致口径)。 */
@@ -1768,9 +1821,36 @@ export function activeOrientationLock(): OrientationLock {
   return 'auto';
 }
 
-/** 当前中转站渠道(中转站后端只有一个渠道,不像 NAI/ComfyUI 那样有方案库)。 */
-export function activeOpenAIConn(): OpenAIImageSettings {
-  return settings.openai;
+/** 按 id 解析中转站预设:用户库优先,其次内置库;空 id 或悬空返回 null。 */
+export function openaiPresetFor(id: string): OpenAIPreset | null {
+  if (!id) return null;
+  return (
+    settings.openai.presets.find(preset => preset.id === id) ??
+    BUILTIN_OPENAI_PRESETS.find(preset => preset.id === id) ??
+    null
+  );
+}
+
+/**
+ * 当前生效的中转站预设。悬空时回落内置第一条:地址与 Key 是必需品,空了直接出不了图,
+ * 而这个回落只是换个出口、出错会当场报连接失败 —— 不像画师串回落那样静默改变每张图的样子。
+ * 刻意只读不写(会在 computed 里被调用)。
+ */
+export function activeOpenAIPreset(): OpenAIPreset {
+  return openaiPresetFor(settings.openai.activePresetId) ?? BUILTIN_OPENAI_PRESETS[0];
+}
+
+/**
+ * 当前中转站连接:预设三要素 + 渠道级横竖尺寸,正好是后端要的窄化形状
+ * (backends/openaiImages.ts 不认识「预设」这个概念,同 effectiveNai 的理由)。
+ */
+export function activeOpenAIConn(): OpenAIPreset & SizePair {
+  const preset = activeOpenAIPreset();
+  return {
+    ...preset,
+    portraitSize: settings.openai.portraitSize,
+    landscapeSize: settings.openai.landscapeSize,
+  };
 }
 
 /**
@@ -1945,18 +2025,60 @@ function normalizeBackend(raw: unknown, def: BackendConn): BackendConn {
   };
 }
 
+/** 单条中转站预设清洗:名称/模型空串按默认补;key 与 url 允许空串(空 = 还没填,不是脏值)。 */
+function normalizeOpenAIPreset(raw: unknown, seq: number): OpenAIPreset {
+  const o = (raw ?? {}) as Partial<OpenAIPreset>;
+  const id = typeof o.id === 'string' && o.id.trim() ? o.id : `oap_${Date.now()}_${seq}`;
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return {
+    id,
+    name: text(o.name).trim() || `预设 ${seq + 1}`,
+    url: text(o.url).trim(),
+    key: text(o.key),
+    model: text(o.model).trim(),
+  };
+}
+
 /**
- * 中转站渠道清洗:连接与尺寸沿用 normalizeBackend(含 resolution→横竖两格的老迁移),
- * 再补 Key / 模型名 / 画幅锁。
- * key 刻意不因空串回落默认值——用户清空就是「不想用内置那把」,回落会让它自己回来。
+ * 中转站渠道清洗:尺寸沿用 normalizeBackend(含 resolution→横竖两格的老迁移),另加预设库与画幅锁。
+ *
+ * 存量迁移:旧版把地址 / Key / 模型平铺在渠道级,这里原样折成一条「原渠道」用户预设
+ * (用户特意填过的值绝不被默认值顶掉),并把平铺字段清空 —— 迁完只剩预设这一处真源,
+ * 下次加载时 legacyUrl/model 都为空,不会再折一次。
+ *
+ * activePresetId 悬空时回落:用户库 → 内置库 → 第一条用户预设 → 内置第一条。
  */
 function normalizeOpenAI(raw: unknown, def: OpenAIImageSettings): OpenAIImageSettings {
-  const o = (raw ?? {}) as Partial<OpenAIImageSettings>;
+  const o = (raw ?? {}) as Partial<OpenAIImageSettings> & {
+    url?: unknown;
+    key?: unknown;
+    model?: unknown;
+  };
+  const presets = Array.isArray(o.presets)
+    ? o.presets.map((item, index) => normalizeOpenAIPreset(item, index))
+    : [];
+
+  const legacyUrl = typeof o.url === 'string' ? o.url.trim() : '';
+  const legacyKey = typeof o.key === 'string' ? o.key : '';
+  const legacyModel = typeof o.model === 'string' ? o.model.trim() : '';
+  if (legacyUrl || legacyModel) {
+    presets.unshift({ id: 'oap_legacy', name: '原渠道', url: legacyUrl, key: legacyKey, model: legacyModel });
+  }
+
+  const wanted = typeof o.activePresetId === 'string' ? o.activePresetId : '';
+  // 回落顺序:选中的那条(用户库优先)→ 内置库里有这个 id → 第一条用户预设 → 出厂内置第一条
+  const activePresetId =
+    (presets.find(preset => preset.id === wanted)?.id ||
+      (isBuiltinOpenAIPreset(wanted) ? wanted : '') ||
+      presets[0]?.id ||
+      '') || def.activePresetId;
+
   return {
-    ...normalizeBackend(raw, def),
-    key: typeof o.key === 'string' ? o.key : def.key,
-    model: typeof o.model === 'string' && o.model.trim() ? o.model : def.model,
+    // url 交回空串:连接三要素已折进预设,渠道级不再留第二份真源
+    ...normalizeBackend({ ...(o as Record<string, unknown>), url: '' }, def),
     orientationLock: normalizeOrientationLock(o.orientationLock),
+    presets,
+    activePresetId,
   };
 }
 

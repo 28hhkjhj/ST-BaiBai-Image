@@ -36,7 +36,7 @@ import {
 } from '@/floor/storage';
 import { isTagPlanning } from '@/floor/tagPlanState';
 import { formatGenerationMeta } from '@/generationMeta';
-import { activeComfyPreset, activeNaiPlan, activeOrientationLock, imageDisplayMaxHeight, settings, type ComfyKind } from '@/state/settings';
+import { activeComfyPreset, activeNaiPlan, activeOpenAIPreset, activeOrientationLock, imageDisplayMaxHeight, settings, type ComfyKind } from '@/state/settings';
 import { beginImage, failImage, finishImage, safeHistory } from '@/state/history';
 import { copyText } from '@/st/clipboard';
 import { getContext } from '@/st/context';
@@ -348,7 +348,7 @@ async function generate(): Promise<void> {
           ? activeNaiPlan().model
           : comfyActive.value
             ? activeComfyPreset().name
-            : settings.openai.model,
+            : activeOpenAIPreset().model,
         prompt: historyPrompt,
         nl: job.nl,
         negative: job.negative,

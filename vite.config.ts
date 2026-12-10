@@ -37,6 +37,8 @@ export default defineConfig(({ mode }) => ({
       // 不依赖 Vite 的资产 URL 重写(默认 base 会产出 `/assets/...` 这种绝对路径,在 ST 的
       // /scripts/extensions/third-party/<插件>/dist/ 部署下必然 404)。
       name: 'copy-brotli-wasm',
+      // 只在 build 时挂:vitest 跑在 serve 模式下,emitFile 在那里不被支持(会打警告)
+      apply: 'build',
       buildStart() {
         const wasm = fs.readFileSync(
           path.join(__dirname, 'node_modules/brotli-dec-wasm/pkg/brotli_dec_wasm_bg.wasm'),
