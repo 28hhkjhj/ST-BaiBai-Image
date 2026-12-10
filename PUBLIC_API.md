@@ -121,7 +121,7 @@ if (!status.configured) {
 {
   apiVersion: 1,
   pluginVersion: "0.2.5",
-  backend: "nai",              // 'nai' | 'comfyui'
+  backend: "nai",              // 'nai' | 'comfyui' | 'openai'（openai = 中转站/OpenAI Images 兼容渠道）
   configured: true,
   model: "nai-diffusion-4-5-full",  // NAI 是模型名；ComfyUI 是当前工作流预设名
   supportsCharacters: true,    // 当前后端支不支持多角色提示

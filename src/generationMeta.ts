@@ -90,7 +90,7 @@ export interface GenerationParams {
 
 /** 随图落盘的完整出图元信息。 */
 export interface GenerationMeta {
-  backend: 'nai' | 'comfyui';
+  backend: 'nai' | 'comfyui' | 'openai';
   /** NAI 模型名 / ComfyUI 工作流预设名。vibe 编码按模型分组，必须一起记。 */
   model: string;
   /** 实际发给后端的画幅像素；0 = 由工作流自带尺寸（ComfyUI 未解析出时）。 */

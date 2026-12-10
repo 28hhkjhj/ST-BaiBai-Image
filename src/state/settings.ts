@@ -32,11 +32,12 @@ import { reactive, watch } from 'vue';
  */
 
 /** 生图后端 */
-export type BackendId = 'webui' | 'comfyui' | 'nai';
+export type BackendId = 'webui' | 'comfyui' | 'nai' | 'openai';
 // 顺序即展示顺序(渠道页页签 / 设置页出图后端下拉):NAI 用户最多,排最前;webui 隐藏但保留。
 export const BACKENDS: { value: BackendId; label: string }[] = [
   { value: 'nai', label: 'NAI' },
   { value: 'comfyui', label: 'ComfyUI' },
+  { value: 'openai', label: '中转站' },
   { value: 'webui', label: 'WebUI' },
 ];
 
@@ -57,6 +58,21 @@ export interface BackendConn {
   /** 横屏尺寸,如 1216×832。模型判定为横屏(群像/远景/全景)的画面用它。
    *  comfyui 同上,只留作存量迁移来源。 */
   landscapeSize: string;
+}
+
+/**
+ * 「中转站」生图渠道:OpenAI Images 兼容接口(实现见 backends/openaiImages.ts)。
+ *
+ * 复用 BackendConn 的 url + 横竖尺寸(同一套 size.ts 口径),只另加 Key / 模型名 /
+ * 画幅锁。地址与 Key 出厂即内置(见 openaiDefaults),开箱不必手填。
+ */
+export interface OpenAIImageSettings extends BackendConn {
+  /** API Key(站方签发,像 NAI 一样随渠道条目走)。 */
+  key: string;
+  /** 模型名,如 gpt-image-2.6-flare。 */
+  model: string;
+  /** 画幅锁:'auto' = 按 tag 判定的方向,否则一律出该方向。 */
+  orientationLock: OrientationLock;
 }
 
 /**
@@ -1274,6 +1290,8 @@ export interface ImageSettings {
   webui: BackendConn;
   comfyui: ComfyUISettings;
   nai: NaiSettings;
+  /** 中转站(OpenAI Images 兼容)渠道。 */
+  openai: OpenAIImageSettings;
   /** 副 API 渠道列表(镜像共享存储;真身在 extensionSettings['baibai_api_channels']) */
   channels: ApiChannel[];
   /** 任务指派(空串 = 跟随主 API,其余为渠道 id)。 */
@@ -1343,6 +1361,24 @@ function backendDefaults(url: string): BackendConn {
     resolution: '',
     portraitSize: '832×1216',
     landscapeSize: '1216×832',
+  };
+}
+
+/* —— 中转站(OpenAI Images 兼容)渠道的出厂默认 ——
+   地址与 Key 直接内置:该渠道属于「用户自备的中转站」,每台设备手填一遍没意义。
+   ⚠ 改了这里必须重打 dist 并升 package.json 版本号,否则 manifest 的 ?ver= 缓存戳不变,
+   ST 端会继续加载浏览器缓存里的旧包,改动等于没生效。
+   ⚠ Key 会进 git 历史与 dist/index.js:本仓库一旦对外分享,请先轮换这个 Key。 */
+const DEFAULT_OPENAI_URL = 'https://asia.nexavlinks.com';
+const DEFAULT_OPENAI_KEY = 'sk-99399c7791b80f4957a9f852b66cc53ed992232c8d5f2545e7f4b2b0e18520f5';
+const DEFAULT_OPENAI_MODEL = 'gpt-image-2.6-flare';
+
+function openaiDefaults(): OpenAIImageSettings {
+  return {
+    ...backendDefaults(DEFAULT_OPENAI_URL),
+    key: DEFAULT_OPENAI_KEY,
+    model: DEFAULT_OPENAI_MODEL,
+    orientationLock: 'auto',
   };
 }
 
@@ -1623,6 +1659,7 @@ function defaults(): ImageSettings {
     webui: backendDefaults('http://127.0.0.1:7860'),
     comfyui: comfyDefaults(),
     nai: naiDefaults(),
+    openai: openaiDefaults(),
     channels: [],
     assignments: { tagGen: '' },
     apiPresets: apiPresetsDefaults(),
@@ -1727,7 +1764,13 @@ export const ORIENTATION_LOCKS: { value: OrientationLock; label: string }[] = [
 export function activeOrientationLock(): OrientationLock {
   if (settings.defaultBackend === 'nai') return activeNaiPlan().orientationLock;
   if (settings.defaultBackend === 'comfyui') return activeComfyPreset().orientationLock;
+  if (settings.defaultBackend === 'openai') return settings.openai.orientationLock;
   return 'auto';
+}
+
+/** 当前中转站渠道(中转站后端只有一个渠道,不像 NAI/ComfyUI 那样有方案库)。 */
+export function activeOpenAIConn(): OpenAIImageSettings {
+  return settings.openai;
 }
 
 /**
@@ -1899,6 +1942,21 @@ function normalizeBackend(raw: unknown, def: BackendConn): BackendConn {
     resolution: typeof o.resolution === 'string' ? o.resolution : def.resolution,
     portraitSize: migrateSize(o, def, 'portrait'),
     landscapeSize: migrateSize(o, def, 'landscape'),
+  };
+}
+
+/**
+ * 中转站渠道清洗:连接与尺寸沿用 normalizeBackend(含 resolution→横竖两格的老迁移),
+ * 再补 Key / 模型名 / 画幅锁。
+ * key 刻意不因空串回落默认值——用户清空就是「不想用内置那把」,回落会让它自己回来。
+ */
+function normalizeOpenAI(raw: unknown, def: OpenAIImageSettings): OpenAIImageSettings {
+  const o = (raw ?? {}) as Partial<OpenAIImageSettings>;
+  return {
+    ...normalizeBackend(raw, def),
+    key: typeof o.key === 'string' ? o.key : def.key,
+    model: typeof o.model === 'string' && o.model.trim() ? o.model : def.model,
+    orientationLock: normalizeOrientationLock(o.orientationLock),
   };
 }
 
@@ -2530,10 +2588,13 @@ function normalize(raw: unknown): ImageSettings {
   };
   // webui 已隐藏:存量数据里的 'webui' 一律迁移到默认后端(否则规范/出图口径会落空)
   merged.defaultBackend =
-    merged.defaultBackend === 'comfyui' || merged.defaultBackend === 'nai'
+    merged.defaultBackend === 'comfyui' ||
+    merged.defaultBackend === 'nai' ||
+    merged.defaultBackend === 'openai'
       ? merged.defaultBackend
       : d.defaultBackend;
   merged.webui = normalizeBackend(r.webui, d.webui);
+  merged.openai = normalizeOpenAI(r.openai, d.openai);
   merged.comfyui = normalizeComfyUI(r.comfyui, d.comfyui, (() => {
     // 迁移来源:设置页旧的全局 ComfyUI 规范/思维链(更老的版本只有单份 thinking,同 prompts 段的口径)
     const rp = ((r.autoTag ?? {}) as Partial<AutoTagSettings>).prompts as
@@ -2628,6 +2689,7 @@ function applyInto(target: ImageSettings, src: ImageSettings): void {
   target.webui = src.webui;
   target.comfyui = src.comfyui;
   target.nai = src.nai;
+  target.openai = src.openai;
   target.channels = src.channels;
   target.assignments = src.assignments;
   target.apiPresets = src.apiPresets;

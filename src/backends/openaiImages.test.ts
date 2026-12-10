@@ -1,0 +1,175 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  generateOpenAIImage,
+  openAIEndpoint,
+  OpenAIImageError,
+  testOpenAIConnection,
+} from './openaiImages';
+
+const conn = {
+  url: 'https://relay.example.com',
+  key: 'sk-test',
+  model: 'gpt-image-2.6-flare',
+  portraitSize: '832×1216',
+  landscapeSize: '1216×832',
+};
+
+/** 造一个 fetch 替身:记录每次请求,并按给定响应返回。 */
+function stubFetch(makeResponse: () => Response): Array<{ url: string; init?: RequestInit }> {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    calls.push({ url, init });
+    return makeResponse();
+  });
+  return calls;
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+function sentBody(call: { init?: RequestInit }): Record<string, unknown> {
+  return JSON.parse(String(call.init?.body)) as Record<string, unknown>;
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('openAIEndpoint', () => {
+  it('根地址自动补 /v1/images/generations', () => {
+    expect(openAIEndpoint('https://relay.example.com')).toBe(
+      'https://relay.example.com/v1/images/generations',
+    );
+  });
+
+  it('尾斜杠不产生空段', () => {
+    expect(openAIEndpoint('https://relay.example.com///')).toBe(
+      'https://relay.example.com/v1/images/generations',
+    );
+  });
+
+  it('已经写到 /v1 时不再叠一层', () => {
+    expect(openAIEndpoint('https://relay.example.com/v1')).toBe(
+      'https://relay.example.com/v1/images/generations',
+    );
+  });
+
+  it('写全整条端点时原样使用', () => {
+    expect(openAIEndpoint('https://relay.example.com/v1/images/generations')).toBe(
+      'https://relay.example.com/v1/images/generations',
+    );
+  });
+
+  it('空地址抛可读错误', () => {
+    expect(() => openAIEndpoint('   ')).toThrow(OpenAIImageError);
+  });
+});
+
+describe('generateOpenAIImage', () => {
+  it('按画幅方向取对应尺寸、拼成 WxH,并把 b64 包成 data URL', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    const result = await generateOpenAIImage(conn, {
+      prompt: '1girl, moonlight',
+      size: 'landscape',
+    });
+
+    expect(result.url).toBe('data:image/png;base64,AAAA');
+    expect(result.format).toBe('png');
+    result.revoke();
+    expect(calls[0].url).toBe('https://relay.example.com/v1/images/generations');
+    expect(sentBody(calls[0])).toMatchObject({
+      model: 'gpt-image-2.6-flare',
+      prompt: '1girl, moonlight',
+      n: 1,
+      size: '1216x832',
+      response_format: 'b64_json',
+    });
+    expect((calls[0].init?.headers as Record<string, string>).Authorization).toBe('Bearer sk-test');
+  });
+
+  it('竖屏取竖屏尺寸', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'BBBB' }] }));
+    await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(sentBody(calls[0]).size).toBe('832x1216');
+  });
+
+  it('站方不支持 b64_json 时回落 data[0].url', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      url.startsWith('https://cdn.example.com')
+        ? new Response(new Blob(['x'], { type: 'image/jpeg' }), { status: 200 })
+        : jsonResponse({ data: [{ url: 'https://cdn.example.com/a.jpg' }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.url.startsWith('blob:')).toBe(true);
+    expect(result.format).toBe('jpg');
+    result.revoke();
+  });
+
+  it('提示词为空直接抛错,不发请求', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await expect(
+      generateOpenAIImage(conn, { prompt: '   ', size: 'portrait' }),
+    ).rejects.toThrow(OpenAIImageError);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('横竖尺寸没填时抛错而不是发一个没尺寸的请求', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await expect(
+      generateOpenAIImage({ ...conn, portraitSize: '' }, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/尺寸/);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('HTTP 错误带上 status,便于上层按配置错误/限流分流', async () => {
+    stubFetch(() => new Response('invalid api key', { status: 401 }));
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('返回里没有图片数据时抛错', async () => {
+    stubFetch(() => jsonResponse({ data: [] }));
+    await expect(
+      generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/未返回图片数据/);
+  });
+
+  it('缺 Key / 缺模型名时不发请求', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ b64_json: 'AAAA' }] }));
+    await expect(
+      generateOpenAIImage({ ...conn, key: '  ' }, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/API Key/);
+    await expect(
+      generateOpenAIImage({ ...conn, model: '' }, { prompt: 'x', size: 'portrait' }),
+    ).rejects.toThrow(/模型名/);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('testOpenAIConnection', () => {
+  it('打 /v1/models 并确认模型在列表里', async () => {
+    const calls = stubFetch(() => jsonResponse({ data: [{ id: 'gpt-image-2.6-flare' }] }));
+    const result = await testOpenAIConnection(conn);
+    expect(calls[0].url).toBe('https://relay.example.com/v1/models');
+    expect(result.message).toContain('连接正常');
+  });
+
+  it('模型不在列表里时明确提示核对', async () => {
+    stubFetch(() => jsonResponse({ data: [{ id: 'gpt-image-2.5-flare' }] }));
+    const result = await testOpenAIConnection(conn);
+    expect(result.message).toContain('没有');
+  });
+
+  it('非 2xx 抛带 status 的错误', async () => {
+    stubFetch(() => new Response('nope', { status: 403 }));
+    await expect(testOpenAIConnection(conn)).rejects.toMatchObject({ status: 403 });
+  });
+});

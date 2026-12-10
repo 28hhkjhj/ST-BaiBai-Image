@@ -302,11 +302,11 @@ const barText = computed(() => {
 
 /** 无图且后端未就绪时,占位区中央的配置引导。 */
 const pendingHint = computed(() => {
-  if (!comfyActive.value && !naiActive.value)
-    return '出图后端未选择,请到柏宝绘「渠道」页选择出图渠道';
-  return naiActive.value
-    ? '未配置 NAI,请到柏宝绘「渠道」页填写 API Key'
-    : '未配置 ComfyUI,请到柏宝绘「渠道」页填写工作流';
+  if (naiActive.value) return '未配置 NAI,请到柏宝绘「渠道」页填写 API Key';
+  if (comfyActive.value) return '未配置 ComfyUI,请到柏宝绘「渠道」页填写工作流';
+  if (settings.defaultBackend === 'openai')
+    return '未配置中转站,请到柏宝绘「渠道」页填写接口地址与 API Key';
+  return '出图后端未选择,请到柏宝绘「渠道」页选择出图渠道';
 });
 
 async function generate(): Promise<void> {
@@ -343,8 +343,12 @@ async function generate(): Promise<void> {
     // 且图随后就落盘进 ST 了)——只留元信息 + 楼层坐标,够回溯「这张图是怎么来的」。
     historyId = safeHistory(() =>
       beginImage({
-        backend: naiActive.value ? 'nai' : 'comfyui',
-        model: naiActive.value ? activeNaiPlan().model : activeComfyPreset().name,
+        backend: naiActive.value ? 'nai' : comfyActive.value ? 'comfyui' : 'openai',
+        model: naiActive.value
+          ? activeNaiPlan().model
+          : comfyActive.value
+            ? activeComfyPreset().name
+            : settings.openai.model,
         prompt: historyPrompt,
         nl: job.nl,
         negative: job.negative,

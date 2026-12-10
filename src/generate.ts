@@ -28,13 +28,14 @@ import { comfySimpleParams, composeNegative, composePositive, validateSimpleConf
 import { generateComfyImage, randomSeed, type ComfyImageResult } from '@/backends/comfyui';
 import { buildMossPrompt, type ComicLayout } from '@/backends/mossLayout';
 import { generateNaiImage, naiRandomSeed, naiSupportsCharacterPrompts } from '@/backends/nai';
+import { generateOpenAIImage } from '@/backends/openaiImages';
 import { effectiveOrientation, parseSize, pickSize, type Orientation } from '@/backends/size';
 import { acquireNaiSlot } from '@/floor/genQueue';
 import type { GenerationMeta } from '@/generationMeta';
 import { getContext } from '@/st/context';
 import { imageTagKind, type ImageTagContent } from '@/st/imageTagRegex';
 import { readCurrentCardInfo } from '@/state/activeCard';
-import { activeComfyPreset, activeComfyServer, activeNaiEndpoint, activeNaiPlan, activeOrientationLock, effectiveComfyConn, effectiveNai, settings, type BackendId, type ComfyKind } from '@/state/settings';
+import { activeComfyPreset, activeComfyServer, activeNaiEndpoint, activeNaiPlan, activeOpenAIConn, activeOrientationLock, effectiveComfyConn, effectiveNai, settings, type BackendId, type ComfyKind } from '@/state/settings';
 
 /** 一次生成的输入。与协议层 ImageInsertion 同形,但不含正文位置信息。 */
 export interface GenerateInput {
@@ -150,6 +151,22 @@ export function backendStatus(): BackendStatus {
   }
 
   // webui 只剩存量类型(设置迁移会把它归一成 comfyui/nai),真出现就是「没选后端」
+  if (backend === 'openai') {
+    const conn = activeOpenAIConn();
+    const base = { backend, model: conn.model, supportsCharacters: false };
+    // reason 同样不带站点名:它会经 getBackendStatus 递给第三方,而名字/域名是用户自己填的
+    if (!conn.url.trim()) {
+      return { ...base, configured: false, reason: '当前中转站渠道未填写接口地址' };
+    }
+    if (!conn.key.trim()) {
+      return { ...base, configured: false, reason: '当前中转站渠道未填写 API Key' };
+    }
+    if (!conn.model.trim()) {
+      return { ...base, configured: false, reason: '当前中转站渠道未填写模型名' };
+    }
+    return { ...base, configured: true, reason: '' };
+  }
+
   return {
     backend,
     configured: false,
@@ -270,6 +287,27 @@ export async function generateImage(
       );
       result = output.result;
       meta = { backend: 'nai', model: status.model, ...output.usage };
+    } else if (status.backend === 'openai') {
+      const conn = activeOpenAIConn();
+      const px = parseSize(pickSize(conn, size));
+      if (!px) throw new Error('中转站需要在渠道页填好横竖尺寸（如 832×1216）');
+      // 这类站的上游(GPT-image 系)吃自然语言远比吃 danbooru tag 稳,故 nl 优先、tag 兜底。
+      // 协议默认不开 nl(autoTagProfile 对新后端返回 nl:false),所以多数时候这里就是 tag 串;
+      // 用户在编辑弹窗里补过 nl,或被 AI 写成 nl,才走「nl + tag」。
+      const prompt = [input.nl?.trim(), input.prompt.trim()].filter(Boolean).join(', ');
+      result = await generateOpenAIImage(conn, { prompt, size }, signal);
+      meta = {
+        backend: 'openai',
+        model: status.model,
+        width: px.width,
+        height: px.height,
+        positive: prompt,
+        // OpenAI Images 协议没有负面提示词字段,本画面的动态负面送不出去(见 PUBLIC_API 同款说明)
+        negative: '',
+        artist: null,
+        vibes: [],
+        params: { mode: 'openai-images' },
+      };
     } else {
       let conn = effectiveComfyConn();
       // 尺寸解析口径与 generateComfyImage 一致（未解析出时 0 = 用工作流自带尺寸）。
