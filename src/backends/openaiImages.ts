@@ -155,6 +155,56 @@ async function decodeProxyBody(response: Response): Promise<Response> {
  *
  * 与 ComfyUI 后端同一套纪律:直连成功就不走转发(无探测、无缓存过期问题)。
  */
+/**
+ * 判断这是不是**宿主的 SPA 兜底页**而不是目标响应。
+ *
+ * 未命中的路由会被 webview 的资产层接走,返回前端 index.html(状态码 200 + text/html,标题
+ * 就是应用名)。实测:本机 TauriTavern 缺 /proxy 路由时,出图请求拿到的正是 831 KB 的前端
+ * 页面 —— 它冒充成「响应」,只看状态码根本发现不了。
+ */
+async function isHostSpaFallback(response: Response): Promise<boolean> {
+  const type = (response.headers.get('content-type') ?? '').toLowerCase();
+  if (!type.includes('text/html')) return false;
+  // 兜底页带应用标识;若只是目标自己回 HTML(如 Cloudflare 挑战页),不当成兜底
+  const head = await response
+    .clone()
+    .text()
+    .then(text => text.slice(0, 2048))
+    .catch(() => '');
+  return /<title>\s*(TauriTavern|SillyTavern)/i.test(head) || /<base href="\/">/i.test(head);
+}
+
+/** 取本机酒馆版本,只为了把「该更新到什么」写清楚。取不到返回空串。 */
+async function hostVersion(): Promise<string> {
+  try {
+    const response = await fetch('/version');
+    if (!response.ok) return '';
+    const data = (await response.json()) as Record<string, unknown>;
+    const pick = (key: string) => (typeof data[key] === 'string' ? (data[key] as string).trim() : '');
+    const tauri = pick('tauriVersion');
+    const pkg = pick('pkgVersion');
+    if (tauri) return `TauriTavern ${tauri}${pkg ? `(内嵌前端 ${pkg})` : ''}`;
+    if (pkg) return `SillyTavern ${pkg}`;
+    return pick('agent');
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 请求通道:浏览器直连优先,被跨域拦下时回退**宿主转发路由** `/proxy/<url>`。
+ *
+ * 这条腿是必需的,不是优化:中转站普遍不发 CORS 头(实测预检直接 403),浏览器里带
+ * Authorization 的跨域请求必挂 —— 而单测跑在 Node 里没有跨域,只看单测是发现不了的。
+ * 宿主转发由进程代发请求,不受同源策略约束:
+ * - TauriTavern(Rust 后端)有 `/proxy/*` 兼容路由,首次访问某个来源会弹原生授权对话框
+ *   (「允许连接到自定义端点?」→「信任并连接」);该路由自 Canary 2026.11.16 起才有,
+ *   更早的构建会让请求落到 webview 资产兜底、拿回前端页面;
+ * - SillyTavern(Node 后端):`/proxy/:url(*)` 需要 config.yaml 里 `enableCorsProxy: true`
+ *   (或 `--corsProxy`),否则该路由固定返回 404 + 「CORS proxy is disabled」。
+ *
+ * 与 ComfyUI 后端同一套纪律:直连成功就不走转发(无探测、无缓存过期问题)。
+ */
 async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
@@ -162,27 +212,45 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
     if (!isNetworkError(error)) throw error;
   }
 
-  let response: Response;
-  try {
-    // 同源相对路径:由页面所在宿主接管。
-    // 用**原始 URL**而非 encodeURIComponent:TauriTavern 两种写法都认(它会 decodeURIComponent),
-    // 而 Node 版 ST 的 /proxy 是否解码要看实现,原始形式在两边都成立;
-    // 本后端的请求没有 query/fragment,不会被外层 URL 解析吃掉。
-    response = await fetch(`/proxy/${url}`, init);
-  } catch (error) {
-    if (!isNetworkError(error)) throw error;
+  // 宿主两种写法都认:TauriTavern 显式 decodeURIComponent,而 SillyTavern 的 Express
+  // `:url(*)` 参数本身就会被解码。但某个构建可能只认一种,另一种会落到 SPA 兜底(200 + HTML),
+  // 所以两种都试。首选百分号编码:路径里不出现 `//` 与 `?`,最不容易被中间层重写。
+  const attempts = [`/proxy/${encodeURIComponent(url)}`, `/proxy/${url}`];
+  let sawSpaFallback = false;
+
+  for (const path of attempts) {
+    let response: Response;
+    try {
+      response = await fetch(path, init);
+    } catch (error) {
+      if (!isNetworkError(error)) throw error;
+      continue; // 这个写法连请求都发不出去,换下一个
+    }
+    if (response.status === 404) {
+      throw new OpenAIImageError(
+        '宿主转发路由返回 404:可能是本机酒馆没有 /proxy,也可能是接口路径写错。SillyTavern(Node)需要 config.yaml 里 enableCorsProxy: true。',
+        404,
+      );
+    }
+    if (await isHostSpaFallback(response)) {
+      sawSpaFallback = true;
+      continue; // 没命中路由,换一种写法再试
+    }
+    // 宿主不解压转发体(见 decodeProxyBody),这一条腿必须在这里补上
+    return decodeProxyBody(response);
+  }
+
+  if (sawSpaFallback) {
+    const version = await hostVersion();
     throw new OpenAIImageError(
-      '浏览器直连被跨域拦截,宿主转发路由也连不上。TauriTavern 需要 2026.11.16 之后的构建;SillyTavern 需要在 config.yaml 打开 enableCorsProxy。',
+      '宿主转发路由 /proxy 没命中:拿到的是本机酒馆的前端页面,不是目标响应。' +
+        'TauriTavern 需要含该路由的构建(自 Canary 2026.11.16 起;当前主线 2.5.1)' +
+        `${version ? `,本机检测到 ${version}` : ''}。`,
     );
   }
-  if (response.status === 404) {
-    throw new OpenAIImageError(
-      '宿主转发路由返回 404:可能是本机酒馆没有 /proxy(TauriTavern 需 2026.11.16+ 构建;SillyTavern 需 config.yaml 里 enableCorsProxy: true),也可能是接口路径写错。',
-      404,
-    );
-  }
-  // 宿主不解压转发体(见 decodeProxyBody),这一条腿必须在这里补上
-  return decodeProxyBody(response);
+  throw new OpenAIImageError(
+    '浏览器直连被跨域拦截,宿主转发路由也连不上。TauriTavern 需要含 /proxy 的构建;SillyTavern 需要在 config.yaml 打开 enableCorsProxy。',
+  );
 }
 
 interface OpenAIImagesResponse {

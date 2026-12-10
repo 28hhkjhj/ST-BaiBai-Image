@@ -197,20 +197,22 @@ describe('跨域被拦时回退宿主转发路由 /proxy', () => {
     return calls;
   }
 
-  it('出图走 /proxy,且目标地址被百分号编码', async () => {
+  it('出图走 /proxy,目标地址先做百分号编码', async () => {
     const calls = stubBlockedDirect(() => jsonResponse({ data: [{ b64_json: 'DDDD' }] }));
     const result = await generateOpenAIImage(conn, { prompt: '1girl', size: 'portrait' });
 
     expect(result.url).toBe('data:image/png;base64,DDDD');
     expect(calls[0]).toBe('https://relay.example.com/v1/images/generations');
-    expect(calls[1]).toBe('/proxy/https://relay.example.com/v1/images/generations');
+    expect(calls[1]).toBe(
+      `/proxy/${encodeURIComponent('https://relay.example.com/v1/images/generations')}`,
+    );
   });
 
   it('测试连接同样走 /proxy', async () => {
     const calls = stubBlockedDirect(() => jsonResponse({ data: [{ id: 'gpt-image-2.6-flare' }] }));
     const result = await testOpenAIConnection(conn);
     expect(result.message).toContain('连接正常');
-    expect(calls[1]).toBe('/proxy/https://relay.example.com/v1/models');
+    expect(calls[1]).toBe(`/proxy/${encodeURIComponent('https://relay.example.com/v1/models')}`);
   });
 
   it('用户主动取消不换通道(AbortError 直接抛出)', async () => {
@@ -355,6 +357,57 @@ describe('转发通道的压缩体由插件自己解开', () => {
     });
     await expect(generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' })).rejects.toThrow(
       /content-encoding: br/,
+    );
+  });
+});
+
+/**
+ * 宿主缺 /proxy 路由时,未命中的请求会落到 webview 资产兜底,回一个 200 + text/html 的
+ * 前端首页(实测 TauriTavern 是 831 KB)。它冒充成「响应」,只看状态码发现不了 ——
+ * 所以必须识别出来、换写法重试,并在最终报错里点明「该更新酒馆」。
+ */
+describe('宿主没有 /proxy 路由时(SPA 兜底)', () => {
+  const spaHtml = () =>
+    '<!DOCTYPE html><html><head><title>TauriTavern</title><base href="/"></head></html>';
+
+  const spaResponse = () =>
+    new Response(spaHtml(), { status: 200, headers: { 'Content-Type': 'text/html' } }) as Response;
+
+  it('编码写法落到兜底时,自动改用原始写法并成功', async () => {
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      if (url.startsWith('http')) throw new TypeError('Failed to fetch');
+      if (url.startsWith('/proxy/https%3A')) return spaResponse();
+      return jsonResponse({ data: [{ b64_json: 'IIII' }] });
+    });
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.url).toBe('data:image/png;base64,IIII');
+    expect(calls[1]).toBe(`/proxy/${encodeURIComponent('https://relay.example.com/v1/images/generations')}`);
+    expect(calls[2]).toBe('/proxy/https://relay.example.com/v1/images/generations');
+  });
+
+  it('两种写法都落到兜底时,报错点明路由没命中并带上本机版本', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.startsWith('http')) throw new TypeError('Failed to fetch');
+      if (url === '/version') return jsonResponse({ tauriVersion: '2.3.0', pkgVersion: '1.19.0' });
+      return spaResponse();
+    });
+    await expect(generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' })).rejects.toThrow(
+      /没命中.*TauriTavern 2\.3\.0/s,
+    );
+  });
+
+  it('目标自己回的 HTML(如 Cloudflare 挑战页)不算兜底,照常报 content-type', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.startsWith('http')) throw new TypeError('Failed to fetch');
+      return new Response('<html><body>Just a moment…</body></html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      });
+    });
+    await expect(generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' })).rejects.toThrow(
+      /content-type: text\/html/,
     );
   });
 });
