@@ -8,7 +8,9 @@ import { PLUGIN_VERSION } from '@/version';
 import { reactive } from 'vue';
 
 const CURRENT_VERSION = PLUGIN_VERSION;
-const REMOTE_MANIFEST_URL = 'https://raw.githubusercontent.com/baibai-git/ST-BaiBai-Image/main/manifest.json';
+// 更新源指向本仓库自己的 fork(28hhkjhj/ST-BaiBai-Image),不是原作者仓库:
+// 指向上游时,上游一旦发新版本,点「更新」就会把本 fork 的中转站后端覆盖掉。
+const REMOTE_MANIFEST_URL = 'https://raw.githubusercontent.com/28hhkjhj/ST-BaiBai-Image/main/manifest.json';
 
 export const updateState = reactive({
   current: CURRENT_VERSION,
