@@ -1,0 +1,97 @@
+# 柏宝绘 · 本 fork 的改动记录与交接说明
+
+> 这份文档是**本 fork 追加的**，不是上游作者的原文。改动全部集中在「中转站（OpenAI Images
+> 兼容）生图后端」这条线上，没有动作者的既有架构。上游文档（`README.md` / `architecture.md` /
+> `DESIGN.md` / `PUBLIC_API.md`）保持原样，以便将来合并上游时冲突面最小。
+
+## 1. 一句话现状
+
+本仓库 = 上游 `baibai-git/ST-BaiBai-Image`（0.3.9）+ 中转站生图后端及其修错，当前版本 **0.3.17**。
+装到酒馆后在「渠道」页多出一个「中转站」页签，可在多个 OpenAI Images 兼容的聚合站之间用**预设**快速切换。
+
+## 2. 改动清单（按提交顺序，`git log b327ba2..main`）
+
+| 版本 | 提交 | 做了什么 | 为什么 |
+|---|---|---|---|
+| 0.3.10 | `02413b0` | 新增「中转站」生图后端：`src/backends/openaiImages.ts` + 渠道面板 + `generate.ts` 分派 | 插件原本只认 NAI 原生协议与 ComfyUI 原生 API，接不了 OpenAI Images 格式的中转站 |
+| 0.3.11 | `79a48e7` | 自动更新源由上游改为本 fork | 指向上游时，上游发版点「更新」会把中转站后端整个覆盖掉 |
+| 0.3.12 | `8624eff` | 补上宿主转发通道 `/proxy/<url>`（直连优先、失败回退） | 中转站普遍不发 CORS 头（实测预检 403），浏览器直连必挂；单测跑在 Node 里发现不了 |
+| 0.3.13 | `7f90031` | 解析失败时报出 content-type / content-encoding / 字节数 / body 开头；测试连接改为 fail-fast | 「不是 JSON」这种报错没法排查；而且测试连接原来把解析失败 `catch` 掉了，会谎报「连接正常」 |
+| 0.3.14 | `c37ddc3` | 插件自带 brotli 解压（惰性加载 204 KB wasm），**只在转发通道解压** | 宿主转发不解压响应体，而 WebView 不解码被拦截的响应；`DecompressionStream` 规范里没有 br |
+| 0.3.15 | `20c165a` | 转发两种写法都试（编码优先）+ 识别宿主的 SPA 兜底页 + 报错带上本机版本 | 宿主缺 `/proxy` 路由时，未命中请求会以 200 返回前端首页（831 KB HTML），冒充成响应 |
+| 0.3.16 | `c051d1f` | b64 载荷按魔数判 PNG/JPEG/WEBP | 实测 `img.pipiwangcom.com` 的 image-2 回 JPEG，而原实现把 b64 分支写死 `image/png`，会让 JPEG 以 `.png` 扩展名落盘 |
+| 0.3.17 | `6221a04` | 中转站渠道增加**预设**（地址 + Key + 模型整套切换）+ 三条内置预设 | 几个站换着用，原来换一次要重填地址/Key/模型三处 |
+
+（`1dc3f8e` 是纯类型标注修正，不影响产物。）
+
+## 3. 中转站渠道怎么用
+
+**面板**：渠道页 → 「中转站」。顶部下拉切预设；内置预设只读（Key 掩码显示），点「复制为我的预设」
+即可改成自己的；用户预设可改名/改字段/删除。
+
+**内置预设（只读、不入 settings、随插件版本更新）**：
+
+| 预设 | 站点 | 模型 | 备注 |
+|---|---|---|---|
+| NexaVlinks(Asia) | `asia.nexavlinks.com` | `gpt-image-2.6-flare` | **不发 CORS**，必须走 `/proxy` 转发 |
+| pipi 网 · image-2 | `img.pipiwangcom.com` | `image-2` | 发完整 CORS，**直连即可**；回 JPEG |
+| pipi 网 · image-1 | `img.pipiwangcom.com` | `image-1` | 同上；回 PNG，且**不理会请求尺寸** |
+
+**两条已知的渠道特性**（实测，别当下 bug 报）：
+
+1. **尺寸普遍不被严格遵守**：image-1 请求 1024×1024 实际回 1254×1254；image-2 请求 832×1216 实际回
+   832×1248。响应里连 `size` 回显都没有。故尺寸与画幅锁留在**渠道级**、不随预设走。
+2. **返回格式会变**：同一个站不同模型可能回 PNG 或 JPEG；b64 分支已按魔数判格式。
+
+## 4. 后续要改，从哪下手（落点索引）
+
+| 想改什么 | 去哪里 |
+|---|---|
+| 中转站连接三要素（地址 / Key / 模型） | `src/state/settings.ts` 的 `OpenAIPreset` / `BUILTIN_OPENAI_PRESETS` / `openaiDefaults()` / `normalizeOpenAI()` / `activeOpenAIConn()` |
+| 内置预设（换 Key、加站点） | 同上 `BUILTIN_OPENAI_PRESETS`；改完**必须**重打 dist 并升版本号 |
+| 出图请求怎么发 | `src/backends/openaiImages.ts`（端点拼接、`proxyFetch` 通道选择、`decodeProxyBody` 解压、`sniffImageFormat`） |
+| 后端注册与就绪判据 | `src/generate.ts`：`backendStatus()` 的 `openai` 分支、`generateImage()` 的分派分支 |
+| 渠道面板 UI | `src/pages/backend/panels/OpenAIPanel.vue`（页签注册在 `src/pages/backend/index.vue` 的 `PANELS`） |
+| 前端类型联合 | `src/state/history.ts`、`src/generationMeta.ts` 的 `backend` 联合类型 |
+| 公开接口契约 | `src/public/`（改接口必须同批改 `PUBLIC_API.md`，结构只增不改不删） |
+
+**改动的硬纪律**（踩过就知道疼）：
+
+- 设置项改动 = 类型 + `defaults()` + `normalize()` **三处一起改**；`defaultBackend` 的白名单漏了
+  新值，刷新一次配置就丢。
+- **改完必须重打 dist 并升 `package.json` 版本号**：ST 加载的是 `dist/index.js?ver=<版本>`，版本不变
+  浏览器会继续用缓存里的旧包，改动等于没生效。命令：`node scripts/sync-version.mjs && ./node_modules/.bin/vite build`。
+- 单测与源码同目录（`*.test.ts`），跑 `./node_modules/.bin/vitest run`；`vue-tsc` 有 10 条既有的
+  `@types/node` 缺失噪声，不是你的锅。
+- 类型检查里 `vite.config.ts` 的 `__dirname` 报错同属该噪声（仓库没装 `@types/node`）。
+
+## 5. 已知遗留 / 可推上游的两件事
+
+TauriTavern（移动端宿主，Rust 后端）有两处缺陷，本次是在**插件侧绕过**的：
+
+1. **`/proxy` 路由不解压响应体**：它复制目标的 `content-encoding` 头但 reqwest 用
+   `default-features = false`（没编 gzip/brotli feature）。上游 SillyTavern 的 `src/middleware/corsProxy.js`
+   有现成对照——它强制把 `accept-encoding` 收窄成 `gzip, deflate, br` 并附了注释说明同一个坑。
+   建议修法：转发前**丢掉 `accept-encoding`**（目标即回未压缩体），或开 reqwest 解压 feature。
+2. **缺 `/proxy` 路由时静默回 SPA 首页**：未命中的请求以 200 返回前端 `index.html`，调用方只能靠
+   content-type 猜。该路由自 Canary 2026.11.16 起才有（本机原为 2.4.0，更新后正常）。
+
+补丁草稿在 `/home/corlin/TauriTavern`（本地克隆，未编译、未提交）。
+
+## 6. 用法速查
+
+```bash
+# 构建与验证（仓库根）
+./node_modules/.bin/vitest run          # 全量单测
+./node_modules/.bin/vue-tsc --noEmit    # 类型检查(10 条既有噪声)
+node scripts/sync-version.mjs           # package.json → manifest.json + ?ver= 缓存戳
+./node_modules/.bin/vite build          # 产出 dist/（含 brotli wasm）
+```
+
+```bash
+# 发布到本 fork（这台机器已装 gh 并登录，见 AGENTS.md）
+git add -A && git commit -m "..."
+git push mine main                      # mine = github.com/28hhkjhj/ST-BaiBai-Image
+```
+
+酒馆端：扩展面板更新柏宝绘 → 刷新页面（缓存戳变化即会重新拉包）。
