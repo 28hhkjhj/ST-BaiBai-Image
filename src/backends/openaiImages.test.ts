@@ -411,3 +411,39 @@ describe('宿主没有 /proxy 路由时(SPA 兜底)', () => {
     );
   });
 });
+
+/**
+ * 站方不一定回 PNG:img.pipiwangcom.com 的 image-2 实测回 JPEG。b64 分支写死 image/png 会让
+ * JPEG 以 .png 扩展名落盘 —— 扩展名与内容不符,图库/上传校验都可能因此出错。
+ */
+describe('b64 载荷按魔数判格式', () => {
+  /** 造一段足够长的假图(base64 前 32 字符里不能出现 `=`,否则 atob 会拒解)。 */
+  const fakeImage = (magic: number[]): string =>
+    btoa(String.fromCharCode(...magic, ...new Array<number>(40).fill(0x41)));
+
+  it('JPEG 魔数 → jpg 与 image/jpeg', async () => {
+    vi.stubGlobal('fetch', async () =>
+      jsonResponse({ data: [{ b64_json: fakeImage([0xff, 0xd8, 0xff, 0xe0]) }] }),
+    );
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.format).toBe('jpg');
+    expect(result.url.startsWith('data:image/jpeg;base64,')).toBe(true);
+    expect(result.filename.endsWith('.jpg')).toBe(true);
+  });
+
+  it('PNG 魔数仍按 png', async () => {
+    vi.stubGlobal('fetch', async () =>
+      jsonResponse({ data: [{ b64_json: fakeImage([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) }] }),
+    );
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.format).toBe('png');
+    expect(result.url.startsWith('data:image/png;base64,')).toBe(true);
+  });
+
+  it('WEBP 魔数 → webp', async () => {
+    const riff = [0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50];
+    vi.stubGlobal('fetch', async () => jsonResponse({ data: [{ b64_json: fakeImage(riff) }] }));
+    const result = await generateOpenAIImage(conn, { prompt: 'x', size: 'portrait' });
+    expect(result.format).toBe('webp');
+  });
+});

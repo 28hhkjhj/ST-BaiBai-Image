@@ -253,6 +253,28 @@ async function proxyFetch(url: string, init: RequestInit): Promise<Response> {
   );
 }
 
+/**
+ * 从 b64 载荷的魔数判图片格式:**站方不一定回 PNG**(实测 img.pipiwangcom.com 的 image-2 回
+ * JPEG,image-1 回 PNG)。写死 `image/png` 会让 JPEG 以 `.png` 扩展名落盘,扩展名与内容不符,
+ * 图库/侧写/上传校验都可能因此出错。
+ * 只解前 32 个 base64 字符(≈24 字节)就够判魔数,不必把整段图解一遍。
+ */
+function sniffImageFormat(b64: string): { format: string; mime: string } {
+  let head = '';
+  try {
+    head = atob(b64.slice(0, 32));
+  } catch {
+    return { format: 'png', mime: 'image/png' };
+  }
+  const b = (index: number) => head.charCodeAt(index);
+  if (b(0) === 0x89 && b(1) === 0x50 && b(2) === 0x4e && b(3) === 0x47) {
+    return { format: 'png', mime: 'image/png' };
+  }
+  if (b(0) === 0xff && b(1) === 0xd8 && b(2) === 0xff) return { format: 'jpg', mime: 'image/jpeg' };
+  if (head.slice(8, 12) === 'WEBP') return { format: 'webp', mime: 'image/webp' };
+  return { format: 'png', mime: 'image/png' }; // 认不出按 PNG,与改动前一致
+}
+
 interface OpenAIImagesResponse {
   data?: Array<{ b64_json?: unknown; url?: unknown }>;
 }
@@ -296,10 +318,11 @@ async function extractImage(data: OpenAIImagesResponse, signal?: AbortSignal): P
   const first = Array.isArray(data.data) ? data.data[0] : undefined;
   const b64 = typeof first?.b64_json === 'string' ? first.b64_json : '';
   if (b64) {
+    const kind = sniffImageFormat(b64);
     return {
-      url: `data:image/png;base64,${b64}`,
-      filename: `relay-${Date.now()}.png`,
-      format: 'png',
+      url: `data:${kind.mime};base64,${b64}`,
+      filename: `relay-${Date.now()}.${kind.format}`,
+      format: kind.format,
       revoke() {},
     };
   }
