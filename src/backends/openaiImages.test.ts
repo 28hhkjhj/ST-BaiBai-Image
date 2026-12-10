@@ -305,7 +305,7 @@ describe('转发通道的压缩体由插件自己解开', () => {
     return calls;
   }
 
-  async function gzipBytes(bytes: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  async function gzipBytes(bytes: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
     const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
     return new Uint8Array(await new Response(stream).arrayBuffer());
   }
