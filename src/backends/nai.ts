@@ -386,6 +386,112 @@ export const BUILTIN_NAI_ARTISTS: readonly NaiArtistPreset[] = [
     quality: '',
     negative: '',
   },
+  // —— 社区常用画师串(风格 · 模型) ——
+  // 来源:nai4.top「画师及画风」常用画风串(/ArtistStyle/)与「300 画风法典」融合类(/法典/artists-gallery),
+  // 均基于 NAI3 收集整理(页面标注「Nai3 篇」/「基于 NAI Diffusion Anime V3」)。命名 = 风格 + 模型,
+  // 换模型(4/4.5/V5)时画风逻辑有变,这些串需实测后重调权重,故名字里标死 NAI3 防止误用。
+  // 顺序:常用画风串 → 300 画风法典的各类底子(老五样/wlop/雪糕系)。id 一经发布不再改。
+  {
+    id: 'bi_nai3_xuegao4',
+    name: '雪糕4件套 · NAI3',
+    prompt:
+      'artist: ciloranko, [Artist: Sho_(sho_LWLW)], [Artist: baku-p], [Artist: Tsubasa_tsubasa],',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_keai4',
+    name: '可爱4件套 · NAI3',
+    prompt:
+      'artist:ciloranko , [artist:sho_(sho_lwlw)], [[artist:tianliang_duohe_fangdongye]],[[[[[[artist:kani_biimu]]]]]]',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_keai6',
+    name: '可爱6件套 · NAI3',
+    prompt:
+      'artist:ciloranko, [artist:tianliang duohe fangdongye], [artist:sho_(sho_lwlw)], [artist:baku-p], [artist:aki99],',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_luoli5',
+    name: '萝莉5件套 · NAI3',
+    prompt:
+      'artist:ciloranko, [artist:tianliang duohe fangdongye], [artist:sho_(sho_lwlw)], [artist:baku-p], [artist:tsubasa_tsubasa],',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_luoli7',
+    name: '萝莉7件套 · NAI3',
+    prompt:
+      'artist: ciloranko, [artist: tianliang duohe fangdongye], [artist: sho_(sho_lwlw)], [artist: baku-p], [artist:tsubasa_tsubasa], [[artist:as109]], [[artist:rhasta]],',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_watercolor',
+    name: '水彩画风 · NAI3',
+    prompt: '{hokori sakuni}, {ciloranko}, {ke-ta}, {houkisei}, {kedama milk},',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_anime',
+    name: '动画画风 · NAI3',
+    prompt: 'artist:pu hua, artist:shiratamaco, artist:tianliang duohe fangdongye,',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_poster',
+    name: '海报画风 · NAI3',
+    prompt:
+      'artist:ciloranko, {artist:menthako}, {artist:tianliang duohe fangdongye}, [artist:sho (sho lwlw)], [artist:baku-p], [[[artist:tsubasa tsubasa]]], artist: kemo camotli,',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_vivid',
+    name: '鲜艳色彩画风 · NAI3',
+    prompt:
+      '[artist:ningen_mame], {{{ciloranko}}}, [artist:sho_(sho_lwlw)], [[artist:rhasta]], [artist:wlop], [artist:ke-ta],',
+    quality: '',
+    negative: '',
+  },
+  // —— 300 画风法典(NAI3)的社区底子串 ——
+  {
+    id: 'bi_nai3_laowuyang',
+    name: '老五样 · NAI3',
+    prompt:
+      '[artist:ningen_mame],artist:ciloranko,[artist:sho_(sho_lwlw)],[[tianliang duohe fangdongye]],[artist:rhasta],year 2023,',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_wlop',
+    name: 'wlop厚涂写实 · NAI3',
+    prompt: '[artist:kedama milk],{wlop, reoen},[[artist:As109]],year 2023,',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_wlop_light',
+    name: 'wlop轻度融合 · NAI3',
+    prompt: '{artist:ribiadan},[artist:ciloranko],artist:mikaze_oto,[artist:wlop],',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai3_wlop_blend',
+    name: 'wlop融合(法典285) · NAI3',
+    prompt:
+      '[[{{artist:mochizuki_kei}},[[[artist:as109,artist:wlop]]],{{artist:asakuraf}},artist:shion(mirudakemann)]],',
+    quality: '',
+    negative: '',
+  },
 ];
 
 /** 该 id 是否是内置配方(面板据此只读化;用户条目 id 恒为 art_*,不可能撞上)。 */

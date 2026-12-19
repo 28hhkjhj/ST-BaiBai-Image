@@ -669,6 +669,25 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
     expect(isBuiltinNaiArtist('art_abc')).toBe(false);
     expect(isBuiltinNaiArtist('')).toBe(false);
   });
+
+  it('社区常用画师串:名称都带「风格 + 模型」,id 唯一且以 bi_ 开头,画师串非空', () => {
+    const community = BUILTIN_NAI_ARTISTS.filter(a => a.id.startsWith('bi_nai3_'));
+    expect(community.length).toBeGreaterThanOrEqual(10);
+    for (const a of community) {
+      expect(a.id.startsWith('bi_')).toBe(true);
+      expect(a.name).toMatch(/· NAI3$/); // 命名 = 风格 · 模型
+      expect(a.prompt.trim()).not.toBe('');
+    }
+    // 常用画风串的条目原文可从 nai4.top 反查;抽查几条防止手抄走样
+    const byId = Object.fromEntries(BUILTIN_NAI_ARTISTS.map(a => [a.id, a]));
+    expect(byId.bi_nai3_xuegao4.prompt).toBe(
+      'artist: ciloranko, [Artist: Sho_(sho_LWLW)], [Artist: baku-p], [Artist: Tsubasa_tsubasa],',
+    );
+    expect(byId.bi_nai3_luoli7.prompt).toBe(
+      'artist: ciloranko, [artist: tianliang duohe fangdongye], [artist: sho_(sho_lwlw)], [artist: baku-p], [artist:tsubasa_tsubasa], [[artist:as109]], [[artist:rhasta]],',
+    );
+    expect(new Set(BUILTIN_NAI_ARTISTS.map(a => a.id)).size).toBe(BUILTIN_NAI_ARTISTS.length);
+  });
 });
 
 function preciseRef(overrides: Partial<NaiPreciseRef> = {}): NaiPreciseRef {
