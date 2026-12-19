@@ -240,7 +240,7 @@ describe('内置画师串(bi_*)与新老用户', () => {
   });
 
   it('bi_ 前缀但 id 不存在(内置条目下线后)→ 仍按悬空清成空串', async () => {
-    const settings = await hydrateWithNai({ artistPresets: [], activeArtistId: 'bi_gone' });
+    const settings = await hydrateWithNai({ artistPresets: [], activeArtistId: 'bi_nai3_gone' });
     expect(settings.nai.plans[0].artistId).toBe('');
   });
 });

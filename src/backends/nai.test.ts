@@ -670,21 +670,27 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
     expect(isBuiltinNaiArtist('')).toBe(false);
   });
 
-  it('社区常用画师串:名称都带「风格 + 模型」,id 唯一且以 bi_ 开头,画师串非空', () => {
-    const community = BUILTIN_NAI_ARTISTS.filter(a => a.id.startsWith('bi_nai3_'));
+  it('社区实测画师串:只收 V5 Full / V4.5 Full,名称带风格 + 模型,id 唯一且画师串非空', () => {
+    const community = BUILTIN_NAI_ARTISTS.filter(a => a.id !== 'bi_default');
     expect(community.length).toBeGreaterThanOrEqual(10);
     for (const a of community) {
+      // 名以「 · V5 Full」或「 · V4.5 Full」结尾(命名 = 风格 · 模型)
+      expect(a.name).toMatch(/ · (?:V5|V4\.5) Full$/);
       expect(a.id.startsWith('bi_')).toBe(true);
-      expect(a.name).toMatch(/· NAI3$/); // 命名 = 风格 · 模型
       expect(a.prompt.trim()).not.toBe('');
+      // 不再有 NAI3 专用的 bi_nai3_* 旧串
+      expect(a.id.startsWith('bi_nai3_')).toBe(false);
     }
-    // 常用画风串的条目原文可从 nai4.top 反查;抽查几条防止手抄走样
+    // 抽查几条,防止手抄走样
     const byId = Object.fromEntries(BUILTIN_NAI_ARTISTS.map(a => [a.id, a]));
-    expect(byId.bi_nai3_xuegao4.prompt).toBe(
-      'artist: ciloranko, [Artist: Sho_(sho_LWLW)], [Artist: baku-p], [Artist: Tsubasa_tsubasa],',
+    expect(byId.bi_nai5_oily_main.prompt).toBe(
+      '1.0::artist:hews::, 0.55::artist:nyantcha::, 0.35::artist:mochirong::',
     );
-    expect(byId.bi_nai3_luoli7.prompt).toBe(
-      'artist: ciloranko, [artist: tianliang duohe fangdongye], [artist: sho_(sho_lwlw)], [artist: baku-p], [artist:tsubasa_tsubasa], [[artist:as109]], [[artist:rhasta]],',
+    expect(byId.bi_nai5_art_stby.prompt).toBe(
+      '1.08::artist:qianben_shan::, 0.91::artist:ruoganzhao::, 0.76::artist:miv4t::, 0.58::artist:min_(120716)::, 0.41::artist:kieed::',
+    );
+    expect(byId.bi_nai45_jp_watercolor.prompt).toBe(
+      '1.75::artist:mian_lang::, 1.75::artist:kkuekkue_(chifer1958)::, 1.5::artist:xiang_tui_tui::, 1.25::artist:yutttang::, 0.95::artist:qianben_shan::',
     );
     expect(new Set(BUILTIN_NAI_ARTISTS.map(a => a.id)).size).toBe(BUILTIN_NAI_ARTISTS.length);
   });

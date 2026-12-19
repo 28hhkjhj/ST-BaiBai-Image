@@ -386,109 +386,107 @@ export const BUILTIN_NAI_ARTISTS: readonly NaiArtistPreset[] = [
     quality: '',
     negative: '',
   },
-  // —— 社区常用画师串(风格 · 模型) ——
-  // 来源:nai4.top「画师及画风」常用画风串(/ArtistStyle/)与「300 画风法典」融合类(/法典/artists-gallery),
-  // 均基于 NAI3 收集整理(页面标注「Nai3 篇」/「基于 NAI Diffusion Anime V3」)。命名 = 风格 + 模型,
-  // 换模型(4/4.5/V5)时画风逻辑有变,这些串需实测后重调权重,故名字里标死 NAI3 防止误用。
-  // 顺序:常用画风串 → 300 画风法典的各类底子(老五样/wlop/雪糕系)。id 一经发布不再改。
+  // —— 社区实测画师串(风格 · 模型) ——
+  // 只收 V4.5 Full / V5 Full 的串(NAI3 的串在这两版上基本哑火,不再内置)。命名 = 风格 · 模型,
+  // 模型写死进名字,避免拿错版本;这些串是实测/验证过的组合,不是官方推荐。
+  //
+  // V5 Full(实测,来源:big-fat-fish-agent/danbooru-search-device 的 V5 画风匹配案例
+  //   docs/case-2026-11-15-15refs.md,2026-11-15 以 15 张同作者 V5 输出反推、逐轮目视核对):
+  //   - 权重写法 1.0::artist:名字:: 是 V5 社区格式(名字以数字结尾时 :: 前留一个空格,如 '0.3::artist:mgong520 ::')
+  //   - 换模型/换底模后权重需重调
   {
-    id: 'bi_nai3_xuegao4',
-    name: '雪糕4件套 · NAI3',
-    prompt:
-      'artist: ciloranko, [Artist: Sho_(sho_LWLW)], [Artist: baku-p], [Artist: Tsubasa_tsubasa],',
+    id: 'bi_nai5_oily_main',
+    name: 'V5厚涂油亮(主串) · V5 Full',
+    prompt: '1.0::artist:hews::, 0.55::artist:nyantcha::, 0.35::artist:mochirong::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_keai4',
-    name: '可爱4件套 · NAI3',
-    prompt:
-      'artist:ciloranko , [artist:sho_(sho_lwlw)], [[artist:tianliang_duohe_fangdongye]],[[[[[[artist:kani_biimu]]]]]]',
+    id: 'bi_nai5_oily_merunyaa',
+    name: 'V5厚涂油亮(重油版) · V5 Full',
+    prompt: '1.0::artist:hews::, 0.6::artist:merunyaa::, 0.4::artist:nyantcha::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_keai6',
-    name: '可爱6件套 · NAI3',
-    prompt:
-      'artist:ciloranko, [artist:tianliang duohe fangdongye], [artist:sho_(sho_lwlw)], [artist:baku-p], [artist:aki99],',
+    id: 'bi_nai5_pale',
+    name: 'V5苍白背身 · V5 Full',
+    prompt: '1.0::artist:hews::, 0.5::artist:0haribo0 ::, 0.35::artist:harin_05::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_luoli5',
-    name: '萝莉5件套 · NAI3',
-    prompt:
-      'artist:ciloranko, [artist:tianliang duohe fangdongye], [artist:sho_(sho_lwlw)], [artist:baku-p], [artist:tsubasa_tsubasa],',
+    id: 'bi_nai5_face_closeup',
+    name: 'V5脸部特写 · V5 Full',
+    prompt: '1.0::artist:hews::, 0.45::artist:0haribo0 ::, 0.3::artist:mignon::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_luoli7',
-    name: '萝莉7件套 · NAI3',
-    prompt:
-      'artist: ciloranko, [artist: tianliang duohe fangdongye], [artist: sho_(sho_lwlw)], [artist: baku-p], [artist:tsubasa_tsubasa], [[artist:as109]], [[artist:rhasta]],',
+    id: 'bi_nai5_minimal',
+    name: 'V5极简双画师 · V5 Full',
+    prompt: '1.0::artist:hews::, 0.5::artist:nyantcha::',
+    quality: '',
+    negative: '',
+  },
+  // V5 Full(个人实测,来源:Tera-Dark/personal-agent-skills 的 NAI5 画师池
+  //   00_core/personal-identity-profile/references/nai5-artist-pool.md,2026-10-06/10-07 用户评分):
+  //   艺术/服装向,无 NSFW 成分;同样是 1.05::artist:name:: 社区格式
+  {
+    id: 'bi_nai5_art_stby',
+    name: 'V5常备插画串 · V5 Full',
+    prompt: '1.08::artist:qianben_shan::, 0.91::artist:ruoganzhao::, 0.76::artist:miv4t::, 0.58::artist:min_(120716)::, 0.41::artist:kieed::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_watercolor',
-    name: '水彩画风 · NAI3',
-    prompt: '{hokori sakuni}, {ciloranko}, {ke-ta}, {houkisei}, {kedama milk},',
+    id: 'bi_nai5_art_struct',
+    name: 'V5时尚少女 · V5 Full',
+    prompt: '1.05::artist:eteru::, 0.55::artist:banbanimi::, 0.45::artist:pekopeco::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_anime',
-    name: '动画画风 · NAI3',
-    prompt: 'artist:pu hua, artist:shiratamaco, artist:tianliang duohe fangdongye,',
+    id: 'bi_nai5_art_soft',
+    name: 'V5古风留白 · V5 Full',
+    prompt: '1.04::artist:qing_yan_xia::, 0.56::artist:pekopeco::, 0.48::artist:rei_(sanbonzakura)::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_poster',
-    name: '海报画风 · NAI3',
-    prompt:
-      'artist:ciloranko, {artist:menthako}, {artist:tianliang duohe fangdongye}, [artist:sho (sho lwlw)], [artist:baku-p], [[[artist:tsubasa tsubasa]]], artist: kemo camotli,',
+    id: 'bi_nai5_art_stack7',
+    name: 'V5七画师混搭 · V5 Full',
+    prompt: '1.15::artist:tatatsu::, 0.86::artist:mr._owlish::, 0.69::artist:mafuin_da::, 0.57::artist:zishengtian123::, 0.48::artist:wolrero::, 0.39::artist:bochishiraita::, 0.31::artist:vlfdus_0::',
+    quality: '',
+    negative: '',
+  },
+  // V4.5 Full(社区教程样例,来源:sillytavern.iisbo.com 的酒馆 NAI 教程 2026-03):
+  //   第一串是通用二次元厚涂,后面两串是女性向(韩系/日系)
+  {
+    id: 'bi_nai45_classic',
+    name: 'V4.5女角厚涂 · V4.5 Full',
+    prompt: '[[[artist:dishwasher1910]]], {{yd_(orange_maru)}}, [artist:ciloranko], [artist:sho_(sho_lwlw)], [ningen mame], year 2024',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_vivid',
-    name: '鲜艳色彩画风 · NAI3',
-    prompt:
-      '[artist:ningen_mame], {{{ciloranko}}}, [artist:sho_(sho_lwlw)], [[artist:rhasta]], [artist:wlop], [artist:ke-ta],',
-    quality: '',
-    negative: '',
-  },
-  // —— 300 画风法典(NAI3)的社区底子串 ——
-  {
-    id: 'bi_nai3_laowuyang',
-    name: '老五样 · NAI3',
-    prompt:
-      '[artist:ningen_mame],artist:ciloranko,[artist:sho_(sho_lwlw)],[[tianliang duohe fangdongye]],[artist:rhasta],year 2023,',
+    id: 'bi_nai45_kr_thick',
+    name: 'V4.5韩系半厚涂(成男) · V4.5 Full',
+    prompt: '1.75::artist:john_kafka::, 1.75::artist:sso_s::, 1.50::artist:oreki_genya::, 1.25::artist:muksal::, 1.25::artist:xiang_tui_tui::, 0.95::artist:blackbox_(blackbox9158)::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_wlop',
-    name: 'wlop厚涂写实 · NAI3',
-    prompt: '[artist:kedama milk],{wlop, reoen},[[artist:As109]],year 2023,',
+    id: 'bi_nai45_kr_refined',
+    name: 'V4.5韩系精致厚涂 · V4.5 Full',
+    prompt: '1.75::artist:vyqi::, 1.75::artist:2v2wv::, 1.5::artist:kkuekkue_(chifer1958)::, 1.25::artist:xiang_tui_tui::, 0.75::artist:kuroiisana::',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai3_wlop_light',
-    name: 'wlop轻度融合 · NAI3',
-    prompt: '{artist:ribiadan},[artist:ciloranko],artist:mikaze_oto,[artist:wlop],',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai3_wlop_blend',
-    name: 'wlop融合(法典285) · NAI3',
-    prompt:
-      '[[{{artist:mochizuki_kei}},[[[artist:as109,artist:wlop]]],{{artist:asakuraf}},artist:shion(mirudakemann)]],',
+    id: 'bi_nai45_jp_watercolor',
+    name: 'V4.5日系水彩 · V4.5 Full',
+    prompt: '1.75::artist:mian_lang::, 1.75::artist:kkuekkue_(chifer1958)::, 1.5::artist:xiang_tui_tui::, 1.25::artist:yutttang::, 0.95::artist:qianben_shan::',
     quality: '',
     negative: '',
   },
