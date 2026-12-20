@@ -483,6 +483,93 @@ export const BUILTIN_NAI_ARTISTS: readonly NaiArtistPreset[] = [
     quality: '',
     negative: '',
   },
+  // V5 Full(韩网 N5 作品集反读聚类,935 张 / 391 张带完整参数,去重得 8 个风格族,以下取其中 6 族;
+  //   来源:2799662352/ai-image-master 的 novelai-assistant 技能 kr-high-reuse-recipes.md,2026-10-09):
+  //   每个风格族里几十到上百张图复用同一段画师串,是「别人已经调好的成品」。
+  //   搭配建议:多画师时把 CFG 降一点(约 5)、步数 23–28;很多串末尾自带 -N::artist collaboration:: 抑画师合作。
+  {
+    id: 'bi_nai5_manga_body',
+    name: 'V5漫画人体(复用最多) · V5 Full',
+    prompt:
+      '1.3::artist:doppel (bonnypir)::, 0.8::draw body like artist:henriiku (ahemaru) ::, 0.9::artist:yoneyama mai, c.cu, artist:iuui::, 0.4::artist:freng::, -1::artist collaboration, mosaic::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai5_highsat',
+    name: 'V5高饱和细长身 · V5 Full',
+    prompt:
+      '0.5::artist:murata yuusuke ::, 0.5::artist:hwansang ::, artist:supernew, artist:wanke, 0.8::artist:deadflow, artist:freng::, 0.7::artist:pottsness::, 0.8::artist:yd (orange maru)::, 2::artist:uchikaze::, 0.9::artist:ciloranko::, -1.5::artist collaboration::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai5_thick_paint',
+    name: 'V5厚涂细线 · V5 Full',
+    prompt:
+      '1.5::mo_(kireinamo) ::, 0.6::rusellunt::, 0.5::artist:kunaboto::, 0.3::artist:mikozin ::, 0.8::artist:wagashi (dagashiya) ::, 0.7::artist:michiking,::, 0.9::artist:manglife ::, 0.5::artist:typehatena ::, 1.1::artist:healthyman ::, 0.7::artist:tianliang duohe fangdongye::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai5_comic_style',
+    name: 'V5漫画描线 · V5 Full',
+    prompt:
+      '-6.0::artist collaboration::, 1.1::artist:wanderjegson, artist:yoneyama mai::, 0.8::artist:queasy s::, 0.9::artist:inoue kiyoshirou::, 0.4::artist:hood (james x)::, 0.9::artist:meion::, 1.1::artist:hizuki akira::, 0.4::artist:ikuchan kaoru::, 0.3::artist:houtengeki ::, 1.1::artist:jonpei::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai5_cathedral',
+    name: 'V5教堂光影立绘 · V5 Full',
+    prompt:
+      '0.05::artist:shexyo::, 0.5::artist:inoue_kiyoshirou::, 0.75::artist:anteiru::, 1::artist:gogalking::, 1.15::artist:haze_(7h4ze)::, 1.2::artist:mx2j::, 1.5::artist:yoneyama mai::, 0.75::artist:pigeon666 ::, 0.5::artist:yesman_(cvbnyesman)::, 0.5::artist:hintobento::, 0.3::artist:takeda hiromitsu::, 0.15::artist:nyantcha::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai5_tavern_duo',
+    name: 'V5精细线稿双人 · V5 Full',
+    prompt:
+      '1.5::Artist:pija (pianiishimo)::, 1.2::alp, ::, 1.1::hews::, 1.5::muchi_maro, ::, 0.3::kz_oji::, 0.2::zettai_yarumoni, ::, 0.4::collagen, atte_nanakusa::, 0.6::obui::, 0.6::ahemaru::, -3::artist collaboration ::',
+    quality: '',
+    negative: '',
+  },
+  // V4.5 社区配方(来源:2799662352/ai-image-master 的 novelai-assistant artist-strings.md,
+  //   该文件声明这些串可直接用于 V4.5 Curated/Full;每条的「适用」标注见来源):
+  //   另有 nai4.top「绘画nai4模型」页给出的 nai4.5 样例串(模型:4.5 Full)
+  {
+    id: 'bi_nai45_sanhan',
+    name: 'V4.5山含风(孩童感) · V4.5',
+    prompt:
+      'artist:piromizu, artist:fajyobore, artist:QUASARCAKE, artist:ebifurya, artist:neisan, 0.4::artist:tab head::, 1.5::artist:mountain_han::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai45_landscape',
+    name: 'V4.5风景人物精致 · V4.5',
+    prompt:
+      'artist:piromizu, artist:fajyobore, artist:QUASARCAKE, artist:ebifurya, artist:neisan, 0.4::artist:tab head::, 0.5::artist:yamamoto_souichirou::, 1.72::artist:sigm@::, 1.0::artist:spicy_moo::, artist:min_(120716), artist:rella',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai45_koyo',
+    name: 'V4.5简约人物入门 · V4.5',
+    prompt:
+      'year 2025, [[binggong_asylum,egami]], [[[a20_(atsumaru)]]], [[hanecha1220,hagi_(ame_hagi)]], [[houraku,houraku]], [[abpart,rucaco]], 0.7::artist:na_tarapisu153 ::, 0.6::artist:ningen mame::, 0.4::artist:betabeet::, 0.6::artist:yuji (fantasia)::, 1.1::umou_(umouawa), {{mikkun_04,realistic}}::',
+    quality: '',
+    negative: '',
+  },
+  {
+    id: 'bi_nai45_guide_clean',
+    name: 'V4.5清新少女(指南样例) · V4.5',
+    prompt:
+      'artist:nanmokaken, artist:sho_(sho_lwlw), artist:tianliang duohe fangdongye, [artist:shiratamaco], [artist:nekoshoko], [[artist:alkemanubis]]',
+    quality: '',
+    negative: '',
+  },
   {
     id: 'bi_nai45_jp_watercolor',
     name: 'V4.5日系水彩 · V4.5 Full',

@@ -674,8 +674,8 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
     const community = BUILTIN_NAI_ARTISTS.filter(a => a.id !== 'bi_default');
     expect(community.length).toBeGreaterThanOrEqual(10);
     for (const a of community) {
-      // 名以「 · V5 Full」或「 · V4.5 Full」结尾(命名 = 风格 · 模型)
-      expect(a.name).toMatch(/ · (?:V5|V4\.5) Full$/);
+      // 名以「 · V5 Full / V4.5 / V4.5 Full / V4.5 Curated」结尾(命名 = 风格 · 模型)
+      expect(a.name).toMatch(/ · (?:V5 Full|V4\.5|V4\.5 Full|V4\.5 Curated)$/);
       expect(a.id.startsWith('bi_')).toBe(true);
       expect(a.prompt.trim()).not.toBe('');
       // 不再有 NAI3 专用的 bi_nai3_* 旧串
@@ -692,6 +692,13 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
     expect(byId.bi_nai45_jp_watercolor.prompt).toBe(
       '1.75::artist:mian_lang::, 1.75::artist:kkuekkue_(chifer1958)::, 1.5::artist:xiang_tui_tui::, 1.25::artist:yutttang::, 0.95::artist:qianben_shan::',
     );
+    expect(byId.bi_nai5_manga_body.prompt).toBe(
+      '1.3::artist:doppel (bonnypir)::, 0.8::draw body like artist:henriiku (ahemaru) ::, 0.9::artist:yoneyama mai, c.cu, artist:iuui::, 0.4::artist:freng::, -1::artist collaboration, mosaic::',
+    );
+    expect(byId.bi_nai5_thick_paint.prompt).toBe(
+      '1.5::mo_(kireinamo) ::, 0.6::rusellunt::, 0.5::artist:kunaboto::, 0.3::artist:mikozin ::, 0.8::artist:wagashi (dagashiya) ::, 0.7::artist:michiking,::, 0.9::artist:manglife ::, 0.5::artist:typehatena ::, 1.1::artist:healthyman ::, 0.7::artist:tianliang duohe fangdongye::',
+    );
+    expect(byId.bi_nai45_landscape.prompt).toContain('1.72::artist:sigm@::');
     expect(new Set(BUILTIN_NAI_ARTISTS.map(a => a.id)).size).toBe(BUILTIN_NAI_ARTISTS.length);
   });
 });
