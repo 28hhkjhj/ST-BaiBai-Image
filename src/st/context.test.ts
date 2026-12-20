@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAiStoryMessage, isStoryMessage, type STMessage } from '@/st/context';
+import { isAiStoryMessage, isStoryMessage, latestAiStoryFloor, type STMessage } from '@/st/context';
 
 function msg(over: Partial<STMessage> = {}): STMessage {
   return { name: 'Char', is_user: false, is_system: false, mes: '她推开门。', ...over };
@@ -43,5 +43,29 @@ describe('isAiStoryMessage', () => {
     expect(isAiStoryMessage(msg({ is_user: true }))).toBe(false);
     expect(isAiStoryMessage(msg({ is_system: true, extra: { type: 'narrator' } }))).toBe(false);
     expect(isAiStoryMessage(undefined)).toBe(false);
+  });
+});
+
+describe('latestAiStoryFloor', () => {
+  it('picks the last AI story floor, skipping user and real system floors', () => {
+    const chat = [
+      msg(),
+      msg({ is_user: true, name: 'User' }),
+      msg(),
+      msg({ is_system: true, extra: { type: 'narrator' } }),
+      msg({ is_user: true, name: 'User' }),
+    ];
+    expect(latestAiStoryFloor(chat)).toBe(2);
+  });
+
+  it('accepts a hidden AI story floor', () => {
+    expect(latestAiStoryFloor([msg(), msg({ is_system: true })])).toBe(1);
+  });
+
+  it('returns null when there is no AI story floor', () => {
+    expect(latestAiStoryFloor(undefined)).toBeNull();
+    expect(latestAiStoryFloor([])).toBeNull();
+    expect(latestAiStoryFloor([msg({ is_user: true, name: 'User' })])).toBeNull();
+    expect(latestAiStoryFloor([msg({ mes: '   ' })])).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import Icon from '@/components/Icon.vue';
 import NavBar from '@/components/NavBar.vue';
 import FloatingOrb from '@/components/FloatingOrb.vue';
 import { getPage } from '@/pages/registry';
+import { retryingLatestTag, retryLatestTag } from '@/floor/manualRetry';
 import { closePanel, cycleTheme, lastOpenedAt, modalHost, THEMES, ui } from '@/state/ui';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 
@@ -120,6 +121,16 @@ const windowStyle = computed(() => {
             <header class="bbi-head">
               <span class="bbi-brand-name">柏宝绘</span>
               <div class="bbi-head-actions">
+                <button
+                  class="bbi-icon-btn"
+                  type="button"
+                  :disabled="retryingLatestTag"
+                  title="重试最近一楼 tag（不重新生成主对话）"
+                  aria-label="重试最近一楼 tag"
+                  @click="retryLatestTag"
+                >
+                  <Icon name="refresh" />
+                </button>
                 <button class="bbi-icon-btn" type="button" :title="`切换主题:${nextTheme.label}`" @click="cycleTheme">
                   <Icon :name="nextTheme.icon" />
                 </button>

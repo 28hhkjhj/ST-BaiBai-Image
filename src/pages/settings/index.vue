@@ -23,6 +23,7 @@ import {
 } from '@/state/settings';
 import { getContext } from '@/st/context';
 import { resolveTagGenSelection } from '@/autoTag/presetMode';
+import { retryingLatestTag, retryLatestTag } from '@/floor/manualRetry';
 import {
   ORB_SHAPES,
   THEMES,
@@ -766,6 +767,16 @@ async function confirmUpdate() {
           <input v-model="settings.autoTag.enabled" type="checkbox" class="bbi-checkbox" />
         </label>
         <p class="bbi-field-hint">AI 正文生成后自动判断该楼是否需要插图,需要就写入生图 tag。</p>
+
+        <div class="bbi-channel-bar">
+          <span class="bbi-field-label">手动重试</span>
+          <button class="bbi-btn bbi-btn-sm" type="button" :disabled="retryingLatestTag" @click="retryLatestTag">
+            <Icon name="refresh" /> {{ retryingLatestTag ? '正在生成 tag…' : '重试最近一楼 tag' }}
+          </button>
+        </div>
+        <p class="bbi-field-hint">
+          AI 生成 tag 失败后可直接重试当前聊天最近一层 AI 剧情楼，不用重新生成酒馆主对话；本楼已有 tag 时会替换旧 tag（旧图仍保留）。
+        </p>
 
         <label class="bbi-switch-row">
           <span class="bbi-field-label">自动生成图片</span>

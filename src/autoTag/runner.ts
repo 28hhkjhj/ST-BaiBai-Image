@@ -52,7 +52,7 @@ import {
   type ApplyMessageResult,
   type MessageExtraUpdate,
 } from '@/st/messageEdit';
-import { getContext, isAiStoryMessage, type STMessage } from '@/st/context';
+import { getContext, isAiStoryMessage, latestAiStoryFloor, type STMessage } from '@/st/context';
 import {
   hasImageTagTrace,
   imageTagKind,
@@ -524,9 +524,26 @@ async function runForFloor(floor: number, opts: RunOptions = {}): Promise<void> 
     if (!plan) {
       // 重试耗尽:允许同一正文在后续重新渲染后再试
       processed.delete(identity);
+      const failedChatId = chatId;
+      // 失败通知也可点击重试本楼:不必回主对话重新生成。聊天已切换时不跨聊天误跑。
       toastr.error(
-        `${lastError}${retries > 0 ? `(已自动重试 ${retries} 次)` : ''}`,
+        `${lastError}${retries > 0 ? `（已自动重试 ${retries} 次）` : ''}；点击此通知重试本楼 tag`,
         '柏宝绘自动 tag 失败',
+        {
+          timeOut: 0,
+          extendedTimeOut: 0,
+          closeButton: true,
+          tapToDismiss: false,
+          onclick: () => {
+            const current = getContext();
+            if ((current?.getCurrentChatId?.() ?? '') !== failedChatId) {
+              toastr.warning('聊天已切换，本次没有重试；可在当前聊天手动生成 tag', '柏宝绘');
+              return;
+            }
+            const message = current?.chat?.[floor];
+            void requestFloorTags(floor, { replace: hasImageTagTrace(message?.mes ?? '') });
+          },
+        },
       );
       return;
     }
@@ -822,6 +839,23 @@ export async function requestFloorTags(
   opts: { replace?: boolean; note?: string } = {},
 ): Promise<void> {
   await runForFloor(floor, { manual: true, replace: opts.replace, note: opts.note });
+}
+
+/**
+ * 手动重试当前聊天最近一层 AI 剧情楼的 tag。
+ * 用于自动 tag 失败后不重新生成主对话就补跑;与楼层调色板按钮共用同一套
+ * manual 路径(绕过自动开关与 processed 去重),已有 tag 时按 replace 重跑,
+ * 旧图保留在卡片历史里。入口:设置页「自动生成 tag」的手动重试按钮。
+ */
+export async function requestLatestFloorTags(): Promise<void> {
+  const context = getContext();
+  const floor = latestAiStoryFloor(context?.chat);
+  if (floor === null) {
+    toastr.warning('当前聊天还没有可生成 tag 的 AI 剧情楼，请确认这一楼不是用户楼或系统楼', '柏宝绘');
+    return;
+  }
+  const message = context?.chat?.[floor];
+  await requestFloorTags(floor, { replace: hasImageTagTrace(message?.mes ?? '') });
 }
 
 /**

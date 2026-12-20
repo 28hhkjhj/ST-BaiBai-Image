@@ -40,6 +40,15 @@ export function isAiStoryMessage(message: STMessage | undefined): message is STM
   return isStoryMessage(message) && !message.is_user;
 }
 
+/** 当前聊天里最后一层可生成 tag 的 AI 剧情楼;没有则 null(手动重试入口用它定位)。 */
+export function latestAiStoryFloor(chat: readonly (STMessage | undefined)[] | undefined): number | null {
+  if (!chat?.length) return null;
+  for (let index = chat.length - 1; index >= 0; index -= 1) {
+    if (isAiStoryMessage(chat[index])) return index;
+  }
+  return null;
+}
+
 export interface STEventSource {
   on(event: string, handler: (...args: any[]) => void): void;
   off?(event: string, handler: (...args: any[]) => void): void;
