@@ -819,6 +819,11 @@ tag（JSON 的 tag 键）：danbooru 短 tag——英文小写、逗号分隔的
    ⚠ 景别只能写一个：close-up / upper body / medium shot / full body / wide shot 之间互相冲突，同时写两个（如 medium shot, upper body）会让模型不知道画到哪里，把人截断或拼错。
    ⚠ 景别必须能容纳本画面的核心动作/接触点：核心发生在躯干以下（膝盖压住、脚踩、坐在腿上、床上的下肢接触等）时，禁止用 close-up / upper body 这种把接触点裁出画面的景别，改用 medium shot / full body，或换成把接触点完整框进画面的局部特写。
    ⚠ 景别与身体 tag 要一致：选了 upper body / close-up 就不要再写鞋袜、裙长、腿部、全身姿态这类画面外看不见的 tag——画面里没有的部位却写了 tag，模型会硬塞一块进去。
+   构图与镜头角度——不能每张都平视、居中、正面站姿，景别之外必须再做一个主动决定：
+   - 从这些模型认识的角度词里选一个，紧跟景别写进 tag：from above（俯拍）、from below（仰拍）、from side（侧面）、from behind（背面）、dutch angle（倾斜构图）、foreshortening（透视张力）。平视可以不写角度 tag，但不要把它当成唯一默认值。只有画面里确实有第二个人时才可用 over the shoulder，不要为了镜头凭空加人。
+   - 主体不要默认置中：视线或动作朝向哪边，就在那边留出更多空间（lead room）；用门框、窗框、树枝、窗帘做前景框景，用道路、栏杆、走廊、光束做引导线，用前景—中景—背景三层以及 blurry foreground / blurry background / depth of field 做纵深。偏心、留白、框景、引导线这些精确空间关系写进 nl（开启自然语言时）；只写 tag 时，只用上面的角度词和景深词，不要自造模型不认识的构图 tag。
+   - 多人不要并排站成一排：按前后、左右、对角线或三角形错开队形，明确谁在前景、谁是视觉焦点；核心动作/接触点必须在视觉焦点上且不能被裁掉。
+   - 环境本身是主角时用 wide shot；情绪或表情是主角时用 close-up / upper body 并压低背景；不要每张都停在 medium shot。
 
 2. 时代与世界观（服饰体系、建筑、器物、环境风格）——**必须先判断，并主动具体化**。
    依据按优先级取：世界设定（世界书）> 角色设定/主角设定 > 正文与上下文中的称谓、身份、器物和环境。
@@ -908,6 +913,11 @@ NAI 对 danbooru 体系理解最好：人物多的画面务必写清数量 tag�
    ⚠ 景别只能写一个：close-up / upper body / medium shot / full body / wide shot 之间互相冲突，同时写两个（如 medium shot, upper body）会让模型不知道画到哪里，把人截断或拼错。
    ⚠ 景别必须能容纳本画面的核心动作/接触点：核心发生在躯干以下（膝盖压住、脚踩、坐在腿上、床上的下肢接触等）时，禁止用 close-up / upper body 这种把接触点裁出画面的景别，改用 medium shot / full body，或换成把接触点完整框进画面的局部特写。
    ⚠ 景别与身体 tag 要一致：选了 upper body / close-up 就不要再写鞋袜、裙长、腿部、全身姿态这类画面外看不见的 tag——画面里没有的部位却写了 tag，模型会硬塞一块进去。
+   构图与镜头角度——不能每张都平视、居中、正面站姿，景别之外必须再做一个主动决定：
+   - 从这些模型认识的角度词里选一个，紧跟景别写进 tag：from above（俯拍）、from below（仰拍）、from side（侧面）、from behind（背面）、dutch angle（倾斜构图）、foreshortening（透视张力）。平视可以不写角度 tag，但不要把它当成唯一默认值。只有画面里确实有第二个人时才可用 over the shoulder，不要为了镜头凭空加人。
+   - 主体不要默认置中：视线或动作朝向哪边，就在那边留出更多空间（lead room）；用门框、窗框、树枝、窗帘做前景框景，用道路、栏杆、走廊、光束做引导线，用前景—中景—背景三层以及 blurry foreground / blurry background / depth of field 做纵深。偏心、留白、框景、引导线这些精确空间关系写进 nl（开启自然语言时）；只写 tag 时，只用上面的角度词和景深词，不要自造模型不认识的构图 tag。
+   - 多人不要并排站成一排：按前后、左右、对角线或三角形错开队形，明确谁在前景、谁是视觉焦点；核心动作/接触点必须在视觉焦点上且不能被裁掉。
+   - 环境本身是主角时用 wide shot；情绪或表情是主角时用 close-up / upper body 并压低背景；不要每张都停在 medium shot。
 
 2. 时代与世界观（服饰体系、建筑、器物、环境风格）——**必须先判断，并主动具体化**。
    依据按优先级取：世界设定（世界书）> 角色设定/主角设定 > 正文与上下文中的称谓、身份、器物和环境。
@@ -979,18 +989,19 @@ E. 选段
 
 第二层｜逐张图槽位块（E 选定的每个 P 各写一块，不得合并、不得跨图共用一份）
 
-每张图各写一块，把下面每个槽位都写出取值。行文形态随你，但七个槽位一个都不能少——漏掉任何一个都会让最终 tag 缺一块。
+每张图各写一块，把下面每个槽位都写出取值。行文形态随你，但八个槽位一个都不能少——漏掉任何一个都会让最终 tag 缺一块。
 
 ■ P<编号>
   人物：<人数 tag + 在场角色名；无人物画面写 no humans>
   核心动作：<谁的哪个身体部位接触了什么，先用中文点明接触点，再给英文 tag>
   景别：<close-up / upper body / medium shot / full body / wide shot 中只选一个，且必须完整容纳上面的接触点>
+  镜头构图：<镜头角度（from above / from below / from side / from behind / dutch angle / foreshortening 之一，平视写 eye-level）+ 主体站位、前景框景或引导线、前后景层次（中文一句话）>
   角色行（每个在场角色各一行）：<角色名>｜表情｜视线｜本镜头可见服装｜临时状态｜个人动作
   场景：<地点 + 画面里实际可见的关键道具>
   环境光：<光源 + 时间 + 色调>
   size：<portrait / landscape>
 
-槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但核心动作、景别、表情、视线、场景、环境光、size 七项永远不得为 "-"）：
+槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但核心动作、景别、镜头构图、表情、视线、场景、环境光、size 八项永远不得为 "-"）：
    - 每个槽位只写最终决定，一次定死。判断标准很简单：一个槽位在你的思考里只准出现一次取值。写下 size：portrait 之后就不许再提这个字段，写下表情：smile 之后也不许再讨论要不要改成别的。
    - 具体禁止这三种写法：带问号的自问（「landscape？」「用 blush？」）、并列候选（「expressionless 或 slight smile」）、写完再推翻（「用 A……不过 B 更好，改 A 为 B」）。心里比较完直接写结论，把比较过程留在心里。证据不足时按兜底口径直接定（size 拿不准写 portrait，服装细节不明就选一套常见且自洽的），定了就往下走。
    - 也不要在槽位里附上选择理由或对 danbooru 词表的检索过程（「looking ahead 不在标准列表」这类）——规范给了什么词，直接从里面挑一个填上。
@@ -999,11 +1010,13 @@ E. 选段
    - 角色行是每个在场角色各一行，配角也要写全，不许只给主角写完整一行、配角用一句中文动作带过。每一行的表情与视线都必须各是一个独立的英文 danbooru 词：写成「看向另一侧、弯腰换鞋」这种中文短语等于这一行没有表情词，落 tag 时这个角色就会没有表情，被模型画成木脸。
    - 可见服装照 C 中该角色当前状态的视觉指纹逐件写全，只写本景别看得见的部件；镜头外不可见的部件可以省略，但省略不等于脱掉，后续重新可见且中间没有变化时必须恢复。槽位里不许退回 school uniform、dress、pantyhose 这种笼统孤立词——C 段定的是 navy school blazer 就写 navy school blazer，写笼统词等于让模型自己重新设计这套衣服，同一角色每张图都会换个款式。多人画面每人的服装各写各的，落 tag 时各自绑定：两人都穿校服但男女版型不同，裸写一个 school uniform 会让模型把裙子套到男生身上。
    - 场景和环境光：场景只写正文、上下文或世界设定能支持的事实，地形、地面材质、天气痕迹和环境状态都算事实，没依据就别写；环境光则相反，光源、时间和色调正文不会写，必须由你主动定，缺了画面就是平庸的大头照。
+   - 镜头构图：角度、景别、画幅方向与角色视线/动作方向要自洽；主体站位、框景、引导线和前后景层次必须真的落进 tag/nl（nl 开启时优先写进 nl），不能只在思考里出现；角度只用上面列出的模型认识词，平视不要硬写角度 tag，也不要每张都平视居中。
 
 第三层｜落笔前自查（只核对，不预写答案）
 
 这一层只逐张核对下面几条，每点写一句结论即可。<thinking> 里禁止出现任何最终答案的草稿——不写完整 tag 串、不写完整 nl 句、更不要写出 JSON 对象或 "JSON:" 之类的标题。答案只在 </thinking> 之后出现一次，在思考里先写一遍等于把整份输出付两遍钱。核对完直接闭合 </thinking> 并输出 JSON：
    - 每张图的 tag 覆盖了它自己那一块的全部非 "-" 槽位，没有漏掉表情、视线或环境光；要求 nl 时与 tag 描述同一画面。
+   - 每张图都做过镜头构图选择：角度、景别、画幅方向与角色视线/动作方向自洽；核心动作/接触点仍是视觉焦点、没有被裁掉；没有每张都平视居中或并排站桩。
    - 每个剧情 tag 都能追溯到正文/设定；地形、地面、道路、天气和环境状态 tag 没依据就删除。
    - 多人画面里服装、体型、物件、表情、视线和个人动作都已绑定到各自角色，没有散落的无主特征；每个在场角色的服装都在 tag 里实际出现了，没有谁的衣服只写在槽位里却没进 tag，也没有 school uniform、pantyhose 这类没主人的笼统孤立词；每个在场角色都各有一个绑定到自己的表情词和视线词，没有谁只有动作没有表情。
    - 没有 pale skin、white skin、fair skin 这类白皙肤色词混进任何一张图（角色库字段里有也跳过不抄）：默认肤色已经够白，写了会白得发灰失真；角色真是晒黑/深肤色时用的 tan、dark skin 不在此列。
@@ -1058,18 +1071,19 @@ E. 选段
 
 第二层｜逐张图槽位块（E 选定的每个 P 各写一块，不得合并、不得跨图共用一份）
 
-每张图各写一块，把下面每个槽位都写出取值。行文形态随你，但七个槽位一个都不能少——漏掉任何一个都会让最终 tag 缺一块。
+每张图各写一块，把下面每个槽位都写出取值。行文形态随你，但八个槽位一个都不能少——漏掉任何一个都会让最终 tag 缺一块。
 
 ■ P<编号>
   人物：<人数 tag + 在场角色名；无人物画面写 no humans>
   核心动作：<谁的哪个身体部位接触了什么，先用中文点明接触点，再给英文 tag>
   景别：<close-up / upper body / medium shot / full body / wide shot 中只选一个，且必须完整容纳上面的接触点>
+  镜头构图：<镜头角度（from above / from below / from side / from behind / dutch angle / foreshortening 之一，平视写 eye-level）+ 主体站位、前景框景或引导线、前后景层次（中文一句话）>
   角色行（每个在场角色各一行）：<角色名>｜表情｜视线｜本镜头可见服装｜临时状态｜个人动作
   场景：<地点 + 画面里实际可见的关键道具>
   环境光：<光源 + 时间 + 色调>
   size：<portrait / landscape>
 
-槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但核心动作、景别、表情、视线、场景、环境光、size 七项永远不得为 "-"）：
+槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但核心动作、景别、镜头构图、表情、视线、场景、环境光、size 八项永远不得为 "-"）：
    - 每个槽位只写最终决定，一次定死。判断标准很简单：一个槽位在你的思考里只准出现一次取值。写下 size：portrait 之后就不许再提这个字段，写下表情：smile 之后也不许再讨论要不要改成别的。
    - 具体禁止这三种写法：带问号的自问（「landscape？」「用 blush？」）、并列候选（「expressionless 或 slight smile」）、写完再推翻（「用 A……不过 B 更好，改 A 为 B」）。心里比较完直接写结论，把比较过程留在心里。证据不足时按兜底口径直接定（size 拿不准写 portrait，服装细节不明就选一套常见且自洽的），定了就往下走。
    - 也不要在槽位里附上选择理由或对 danbooru 词表的检索过程（「looking ahead 不在标准列表」这类）——规范给了什么词，直接从里面挑一个填上。
@@ -1079,11 +1093,13 @@ E. 选段
    - 角色行是每个在场角色各一行，配角也要写全，不许只给主角写完整一行、配角用一句中文动作带过。每一行的表情与视线都必须各是一个独立的英文 danbooru 词：写成「看向另一侧、弯腰换鞋」这种中文短语等于这一行没有表情词，落 tag 时这个角色就会没有表情，被模型画成木脸。
    - 可见服装照 C 中该角色当前状态的视觉指纹逐件写全，只写本景别看得见的部件；镜头外不可见的部件可以省略，但省略不等于脱掉，后续重新可见且中间没有变化时必须恢复。槽位里不许退回 school uniform、dress、pantyhose 这种笼统孤立词——C 段定的是 navy school blazer 就写 navy school blazer，写笼统词等于让模型自己重新设计这套衣服，同一角色每张图都会换个款式。多人画面每人的服装各写各的，落 tag 时各自绑定：两人都穿校服但男女版型不同，裸写一个 school uniform 会让模型把裙子套到男生身上。
    - 场景和环境光：场景只写正文、上下文或世界设定能支持的事实，地形、地面材质、天气痕迹和环境状态都算事实，没依据就别写；环境光则相反，光源、时间和色调正文不会写，必须由你主动定，缺了画面就是平庸的大头照。
+   - 镜头构图：角度、景别、画幅方向与角色视线/动作方向要自洽；主体站位、框景、引导线和前后景层次必须真的落进 tag/nl（nl 开启时优先写进 nl），不能只在思考里出现；角度只用上面列出的模型认识词，平视不要硬写角度 tag，也不要每张都平视居中。
 
 第三层｜落笔前自查（只核对，不预写答案）
 
 这一层只逐张核对下面几条，每点写一句结论即可。<thinking> 里禁止出现任何最终答案的草稿——不写完整 tag 串、不写完整 nl 句、更不要写出 JSON 对象或 "JSON:" 之类的标题。答案只在 </thinking> 之后出现一次，在思考里先写一遍等于把整份输出付两遍钱。核对完直接闭合 </thinking> 并输出 JSON：
    - 每张图的 tag 覆盖了它自己那一块的全部非 "-" 槽位，没有漏掉表情、视线或环境光；要求 nl 时与 tag 描述同一画面。
+   - 每张图都做过镜头构图选择：角度、景别、画幅方向与角色视线/动作方向自洽；核心动作/接触点仍是视觉焦点、没有被裁掉；没有每张都平视居中或并排站桩。
    - 每个剧情 tag 都能追溯到正文/设定；地形、地面、道路、天气和环境状态 tag 没依据就删除。
    - 多人画面里服装、体型、物件、表情、视线和个人动作都已绑定到各自角色，没有散落的无主特征；每个在场角色的服装都在 tag 里实际出现了，没有谁的衣服只写在槽位里却没进 tag，也没有 school uniform、pantyhose 这类没主人的笼统孤立词；每个在场角色都各有一个绑定到自己的表情词和视线词，没有谁只有动作没有表情。
    - 这一层只核对、不改决定：发现问题就在落 tag 时直接改对，不要在思考里写出「超限，需精简」「让位」「改为」这类修订过程。张数在 E 段就已经定死，这里不该再变。
@@ -1148,6 +1164,7 @@ V5 的一张图 = 一个 Base 块 + 每个本图可见的个体角色各一块�
 ■ P<编号>｜Base
   人数：<2girls / 1boy 1girl 等；只数本图取景框内可见的人，不数场景里在场但不入画的人；无人物画面写 no humans>
   景别：<close-up / upper body / medium shot / full body / wide shot 中只选一个，且必须完整容纳下面的核心互动>
+  镜头构图：<镜头角度（from above / from below / from side / from behind / dutch angle / foreshortening 之一，平视写 eye-level）+ 主体站位、前景框景或引导线、前后景层次（中文一句话）>
   核心互动：<多人共同参与的那个动作：谁的哪个身体部位接触了什么，先用中文点明接触点，再给英文 tag；单人画面本槽写 "-"，唯一角色的动作是他角色块的个人动作，不进 Base>
   场景：<地点 + 画面里实际可见的关键道具>
   环境光：<光源 + 时间 + 色调>
@@ -1161,24 +1178,26 @@ V5 的一张图 = 一个 Base 块 + 每个本图可见的个体角色各一块�
   个人动作：<这个角色自己在做什么>
   相对位置：<画面左 / 中 / 右，供排序与站位用>
 
-槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但 Base 的景别、场景、环境光、size 与每个角色块的表情、视线永远不得为 "-"——核心互动只在单人画面写 "-"）：
+槽位填写要求（槽位值直接写你最终要放进 tag 的英文词；确实不适用的槽位写 "-"，但 Base 的景别、镜头构图、场景、环境光、size 与每个角色块的表情、视线永远不得为 "-"——核心互动只在单人画面写 "-"）：
    - 每个槽位只写最终决定，一次定死。判断标准很简单：一个槽位在你的思考里只准出现一次取值。写下 size：portrait 之后就不许再提这个字段，写下表情：smile 之后也不许再讨论要不要改成别的。
    - 具体禁止这三种写法：带问号的自问（「landscape？」「用 blush？」）、并列候选（「expressionless 或 slight smile」）、写完再推翻（「用 A……不过 B 更好，改 A 为 B」）。心里比较完直接写结论，把比较过程留在心里。证据不足时按兜底口径直接定（size 拿不准写 portrait，服装细节不明就选一套常见且自洽的），定了就往下走。
    - 也不要在槽位里附上选择理由或对 danbooru 词表的检索过程（「looking ahead 不在标准列表」这类）——规范给了什么词，直接从里面挑一个填上。
    - 单一瞬间：一块只能是一次快门完整拍下的画面，不要把先后发生的多个动作、多个时间点或因果过程塞进同一块；剧情事实严格按正文，不编造人物、动作或人数。
-   - **Base 块与角色块的分工是硬边界**：人数、景别、场景、环境光和多人共同参与的互动只进 Base；某一个角色的外貌、服装、表情、视线和个人动作只进他自己那一块，落 JSON 时进他自己的 characters[].tag。绝不能把某人的服装或动作写进 Base，也不能写进别人那一块——V5 靠 Character Prompt 隔离每个人，混进 Base 就等于把这件衣服摊给同框所有人。单人画面唯一角色的动作同样是个人动作：落在他的角色块里，Base 的核心互动槽写 "-"。{{#nl}}这条分工对 Base 的 nl 同样成立：Base nl 只写整体场景、空间关系与事件，不写任何单个角色的外貌与服装细节。{{/nl}}
+   - **Base 块与角色块的分工是硬边界**：人数、景别、镜头构图、场景、环境光和多人共同参与的互动只进 Base；某一个角色的外貌、服装、表情、视线和个人动作只进他自己那一块，落 JSON 时进他自己的 characters[].tag。绝不能把某人的服装或动作写进 Base，也不能写进别人那一块——V5 靠 Character Prompt 隔离每个人，混进 Base 就等于把这件衣服摊给同框所有人。单人画面唯一角色的动作同样是个人动作：落在他的角色块里，Base 的核心互动槽写 "-"。{{#nl}}这条分工对 Base 的 nl 同样成立：Base nl 只写整体场景、空间关系与事件，不写任何单个角色的外貌与服装细节。{{/nl}}
    - **不要用邻接绑定**：把特征挂到别人的发色词后面（例如把 white dress 直接接在 green hair girl 后面）是单串 tag 后端的做法，V5 不用。这里每个角色有自己独立的一块，直接写 white dress 即可，归属由所在的块决定。
    - 已入画的个体每人各写一块，配角也要写全，不许只给主角写完整一块、配角用一句中文动作带过。表情与视线必须各是一个独立的英文 danbooru 词：写成「看向另一侧、弯腰换鞋」这种中文短语等于这一块没有表情词，落 JSON 时这个角色就会没有表情，被模型画成木脸。
    - 表情与视线填后端规范给出的标准 danbooru 词，不写中文感受也不自创词组（想写「温柔地笑」就填 smile）；只能从规范列出的词里挑，规范没列的词一律不许用，拿不准就填 expressionless / looking at another。两项都不得留空，面无表情也要主动填 expressionless。
    - 若正文明确为显式 NSFW 场景：每个角色镜头中实际可见的性器官与身体部位写进他自己的角色块（落其 characters[].tag），多人共同参与的性行为与整体接触写进 Base 的核心互动，并按后端规范用 source# / target# / mutual# 标明谁施谁受；不得只用 nsfw、nude、sex 泛化词代替关键解剖信息，被完全遮住或画面外的部位不得写成可见。
    - 可见服装照 C 中该角色当前状态的视觉指纹逐件写全，只写本景别看得见的部件；镜头外不可见的部件可以省略，但省略不等于脱掉，后续重新可见且中间没有变化时必须恢复。槽位里不许退回 school uniform、dress、pantyhose 这种笼统孤立词——C 段定的是 navy school blazer 就写 navy school blazer，写笼统词等于让模型自己重新设计这套衣服，同一角色每张图都会换个款式。
    - 场景和环境光：场景只写正文、上下文或世界设定能支持的事实，地形、地面材质、天气痕迹和环境状态都算事实，没依据就别写；环境光则相反，光源、时间和色调正文不会写，必须由你主动定，缺了画面就是平庸的大头照。
+   - 镜头构图：角度、景别、画幅方向与角色视线/动作方向要自洽；主体站位、框景、引导线和前后景层次必须真的落进 tag/nl（nl 开启时优先写进 nl），不能只在思考里出现；角度只用上面列出的模型认识词，平视不要硬写角度 tag，也不要每张都平视居中。
 
 第三层｜落笔前自查（只核对，不预写答案）
 
 这一层只逐张核对下面几条，每点写一句结论即可。<thinking> 里禁止出现任何最终答案的草稿——不写完整 tag 串、{{#nl}}不写完整 nl 句、{{/nl}}更不要写出 JSON 对象或 "JSON:" 之类的标题。答案只在 </thinking> 之后出现一次，在思考里先写一遍等于把整份输出付两遍钱。核对完直接闭合 </thinking> 并输出 JSON：
-   - 每张图的 Base tag 逐槽核对过：人数、景别、场景、环境光、多人画面的核心互动，每一项都能在 tag 里找到对应的词，环境光不许漏（光源/时间/色调至少落一个具体词）；{{#nl}}nl 与 tag 描述同一画面，且所有 nl（Base 与每个角色）一律用英文写——正文和上面的思考是中文也不例外，中文 nl 会被生图模型读得更差，还要多花几倍 token；角色名是唯一例外：每个角色的 name 与 nl 里出现的名字都逐字对应档案/正文原名（中文名写中文），没有任何音译或变体；每个角色块都变成了 characters[] 里的一项，name/tag/nl 都不为空。{{/nl}}{{^nl}}每个角色的 name 都逐字对应档案/正文原名（中文名写中文），没有任何音译或变体；每个角色块都变成了 characters[] 里的一项，name/tag 都不为空；本次只写 tag，Base 与各角色都不写 nl。{{/nl}}
+   - 每张图的 Base tag 逐槽核对过：人数、景别、镜头构图、场景、环境光、多人画面的核心互动，每一项都能在 tag 里找到对应的词，环境光不许漏（光源/时间/色调至少落一个具体词）；{{#nl}}nl 与 tag 描述同一画面，且所有 nl（Base 与每个角色）一律用英文写——正文和上面的思考是中文也不例外，中文 nl 会被生图模型读得更差，还要多花几倍 token；角色名是唯一例外：每个角色的 name 与 nl 里出现的名字都逐字对应档案/正文原名（中文名写中文），没有任何音译或变体；每个角色块都变成了 characters[] 里的一项，name/tag/nl 都不为空。{{/nl}}{{^nl}}每个角色的 name 都逐字对应档案/正文原名（中文名写中文），没有任何音译或变体；每个角色块都变成了 characters[] 里的一项，name/tag 都不为空；本次只写 tag，Base 与各角色都不写 nl。{{/nl}}
    - 每个剧情 tag 都能追溯到正文/设定；地形、地面、道路、天气和环境状态 tag 没依据就删除。
+   - 每张图都做过镜头构图选择：角度、景别、画幅方向与角色视线/动作方向自洽；核心动作/接触点仍是视觉焦点、没有被裁掉；没有每张都平视居中或并排站桩。
    - Base 的 tag {{#nl}}和 nl 里都{{/nl}}{{^nl}}里{{/nl}}没有混进任何单个角色的外貌、服装或个人动作；每个角色的服装和个人动作都在他自己的 characters[].tag 里实际出现了，没有谁的服装或动作只写在槽位{{#nl}}或 nl {{/nl}}里却没进 tag，也没有 school uniform、pantyhose 这类被简写掉的笼统词；每个角色都各有一个表情词和一个视线词，没有谁只有动作没有表情。
    - 这一层只核对、不改决定：发现问题就在落 tag 时直接改对，不要在思考里写出「超限，需精简」「让位」「改为」这类修订过程。张数在 E 段就已经定死，这里不该再变。
    - 每个同人角色的身份 tag 都逐字照抄自档案 fandom 字段、在其 characters[].tag 的首位，没有放进 Base；同人角色的档案都带 fandom（本次建档或 field:"fandom" 补档），原创角色档案没有 fandom、没有被误加作品名。
@@ -1236,6 +1255,10 @@ The story text is prose, not a shot list. It will never state camera, lighting, 
    - Write exactly one shot distance. close-up / upper body / medium shot / full body / wide shot conflict with each other, and writing two (medium shot, upper body) leaves the model unsure where to crop.
    - The shot distance must contain this image's core contact point. When the core action happens below the torso (a knee pressing, a foot stepping, sitting on a lap, lower-body contact on a bed), do not use close-up or upper body — those crop the contact out of frame. Use medium shot or full body, or a local close-up that frames the contact point completely.
    - Keep body tags consistent with the shot distance. Having chosen upper body or close-up, do not then write shoes, socks, skirt length, legs, or full-body poses in any Character Prompt: tagging a body part that is outside the frame makes the model force it back in.
+   - Composition and camera angle: do not settle for an eye-level centered portrait. In addition to the shot distance, choose one camera angle and put its tag in Base right after the shot distance: from above, from below, from side, from behind, dutch angle, or foreshortening. Eye-level may go without an angle tag, but must not be the automatic default. Use over the shoulder only when a second person's shoulder or back is actually in frame; never invent one for the camera.
+   - Avoid dead-center placement by default: leave lead room in the direction of gaze or motion; frame the subject with a doorway, window, foliage, or curtains; use roads, railings, corridors, and light beams as leading lines; separate foreground, midground, and background with depth of field, blurry foreground, or blurry background. Put finer spatial relations in nl when it is enabled; in tag-only mode use only the recognized angle and depth tags listed here, not invented composition tags.
+   - With two or more characters, stagger them front-to-back or on a diagonal; do not line them up side by side. Make the core action and contact point the visual focus and never crop it out.
+   - Use wide shot when the environment is the subject, and close-up or upper body with a quiet background when emotion or expression is the subject. Do not stay at medium shot for every image.
 
 2. Period and worldview (costume system, architecture, objects, environmental style) must be decided first and then made concrete.
    Take evidence in priority order: lorebook world settings > character/persona settings > the forms of address, identities, objects, and environment in the story and context. Follow explicit settings strictly. Where nothing is specified, still actively choose one coherent, specific period, civilization, or original visual system that fits the available clues and the tone. With thin evidence you may reasonably supply period style, garment cut, material, accessories, lighting, and color — but this freedom covers only how it is drawn, never what is present.

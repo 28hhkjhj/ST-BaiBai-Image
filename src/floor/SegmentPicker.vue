@@ -377,8 +377,8 @@ onBeforeUnmount(() => {
               spellcheck
               :placeholder="
                 groups.length
-                  ? '如 侧脸特写、雨夜街头、只画两人的背影'
-                  : `不选段落也能提要求：如 画两人雨中对峙那一幕、多画女主的特写`
+                  ? '如 侧脸特写、低机位仰拍、雨夜街头、只画两人的背影'
+                  : `不选段落也能提要求：如 画两人雨中对峙那一幕、低机位仰拍、前景虚化、多画女主的特写`
               "
               @update:model-value="setPanelNote"
             />

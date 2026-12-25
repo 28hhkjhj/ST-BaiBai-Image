@@ -248,6 +248,9 @@ describe('auto tag prompt', () => {
 
     const thinkingMsg = messages.find(m => m.content.includes('输出前思考清单'));
     expect(thinkingMsg?.role).toBe('system');
+    const specMsg = messages.find(m => m.content.includes('【ComfyUI 提示词规范】'));
+    expect(specMsg?.content).toContain('构图与镜头角度');
+    expect(specMsg?.content).toContain('不能每张都平视、居中、正面站姿')
 
     // 两层结构:A~E 是整楼一次的全局判断,第二层是逐图槽位块。
     // 结构骨架比逐字文案更值得钉——散装 bullet 正是模型把每图压成一句话的原因。
@@ -255,12 +258,12 @@ describe('auto tag prompt', () => {
     expect(thinkingMsg?.content).toContain('第二层｜逐张图槽位块');
     expect(thinkingMsg?.content).toContain('不得合并、不得跨图共用一份');
     expect(thinkingMsg?.content).toContain('第三层｜落笔前自查');
-    for (const slot of ['人物：', '核心动作：', '景别：', '场景：', '环境光：', 'size：']) {
+    for (const slot of ['人物：', '核心动作：', '景别：', '镜头构图：', '场景：', '环境光：', 'size：']) {
       expect(thinkingMsg?.content).toContain(slot);
     }
     expect(thinkingMsg?.content).toContain('<角色名>｜表情｜视线｜本镜头可见服装｜临时状态｜个人动作');
     expect(thinkingMsg?.content).toContain('确实不适用的槽位写 "-"');
-    expect(thinkingMsg?.content).toContain('核心动作、景别、表情、视线、场景、环境光、size 七项永远不得为 "-"');
+    expect(thinkingMsg?.content).toContain('核心动作、景别、镜头构图、表情、视线、场景、环境光、size 八项永远不得为 "-"');
     // 表情/视线此前全库没有槽位,是「木脸」的根因;两个后端规范也要各带一份。
     expect(thinkingMsg?.content).toContain('两项都不得留空，面无表情也要主动填 expressionless');
     expect(thinkingMsg?.content).toContain('表情与视线填后端规范给出的标准 danbooru 词');
@@ -687,6 +690,11 @@ describe('auto tag prompt', () => {
       expect(text).toContain('Write exactly one shot distance');
       expect(text).toContain('must contain this image');
       expect(text).toContain('Keep body tags consistent with the shot distance');
+      // 构图不再只有景别:角度、站位、框景与前后景层次要有明确判据与槽位。
+      expect(text).toContain('Composition and camera angle');
+      expect(text).toContain('from above, from below, from side, from behind, dutch angle, or foreshortening');
+      expect(text).toContain('镜头构图：');
+      expect(text).toContain('Base 的景别、镜头构图、场景、环境光、size');
       // 表情词表与另两份对齐:思维链是白名单制(规范没列的一律不许用),
       // 少列一个词等于禁用一个词。
       expect(text).toContain('smile, grin, laughing, blush');
@@ -936,9 +944,9 @@ describe('auto tag prompt', () => {
     expect(thinkingMsg?.content).toContain('不写中文感受也不自创词组（想写「温柔地笑」就填 smile）');
     expect(thinkingMsg?.content).toContain('多人画面每人各填一份');
     expect(thinkingMsg?.content).toContain('另一人变成默认木脸');
-    // 连着两轮实跑都没照抄 ■ 格式,但七个槽位一项没漏——防漏的目的已达成,
+    // 连着两轮实跑都没照抄 ■ 格式,但八个槽位一项没漏——防漏的目的已达成,
     // 形状不是目的。故意不钉「■ 单独成行」这类形态断言,只钉槽位齐全。
-    expect(thinkingMsg?.content).toContain('七个槽位一个都不能少');
+    expect(thinkingMsg?.content).toContain('八个槽位一个都不能少');
     // 摇摆的可执行判据:抽象的「别反复权衡」模型每次都觉得自己没在权衡。
     expect(thinkingMsg?.content).toContain('同一个字段在整个 <thinking> 里只准出现一次取值');
     // 不写推演过程的约束保留,但不设字数硬上限——上限会逼着模型为多图多人场景压缩建档判断。
