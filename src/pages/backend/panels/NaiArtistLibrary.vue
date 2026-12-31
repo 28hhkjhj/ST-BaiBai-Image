@@ -402,6 +402,11 @@ function planNames(plans: NaiPlan[]): string {
         </div>
       </div>
 
+      <p v-if="editItem.builtin && editItem.preset.id.startsWith('bi_nax_')" class="bbi-field-hint">
+        单画师样图来自 <a href="https://nax.moe/" target="_blank" rel="noopener noreferrer">NAX · u/Carlyone</a>
+        （<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>）。
+        只应用画师标签，角色和构图由剧情决定。请按名称选择对应的 Full 模型。
+      </p>
       <label class="bbi-modal-field">
         <span class="bbi-modal-label">名称</span>
         <input

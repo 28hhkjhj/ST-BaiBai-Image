@@ -66,6 +66,30 @@ https://github.com/28hhkjhj/ST-BaiBai-Image.git
 
 在「渠道」选择 ComfyUI、NovelAI 或中转站，再到「设置」检查自动生成 tag 的开关。中转站用户请在「渠道 → 中转站」选择模板，点「复制为我的预设」，核对接口地址，填写自己在该站点的 API Key 后测试连接。已有自建预设继续有效。若曾使用旧版本附带的密钥，请更换并更新自己的副本。
 
+## 0.3.26 社区实图画风
+
+新增 12 条单画师预设，内置共 29 条。选择后仅应用画师标签，不锁定人物、性别、镜头或种子。请手动选择名称对应的 Full 模型。预览来自社区对照实验，插件默认参数及剧情会影响实际画面。
+
+原始 WebP 样图来自 u/Carlyone 的 [NovelAI Tag Experiments](https://nax.moe/)，依据 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 转载，文件未修改，卡片按容器显示。中文名称按样图拟定。下表标签可打开原图。
+
+- [V5 Full 男性角色对照](https://nax.moe/?gallery=danbooru-artist-tags-male-2-v5) 使用 15 步、引导值 7、种子 302188830。
+- [V4.5 Full 女性角色对照](https://nax.moe/?gallery=danbooru-artist-tags-2-v4.5) 使用 28 步、引导值 4、种子 1345464988。
+
+| 画风 | 画师标签与样图 |
+| --- | --- |
+| V5 · 异形暗黑概念 | [artist:huke](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/huke.webp) |
+| V5 · 欧美冒险立绘 | [artist:tarakanovich](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/tarakanovich.webp) |
+| V5 · 荒野速写 | [artist:ryota-h](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/ryota-h.webp) |
+| V5 · 重甲英雄漫画 | [artist:murata yuusuke](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/murata%2520yuusuke.webp) |
+| V5 · 古典奇幻水彩 | [artist:yoshida akihiko](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/yoshida%2520akihiko.webp) |
+| V5 · 韩系游戏原画 | [artist:kim hyung tae](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-male-2-v5/kim%2520hyung%2520tae.webp) |
+| V4.5 · 黑红潮流海报 | [artist:lam (ramdayo)](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/lam%2520%2528ramdayo%2529.webp) |
+| V4.5 · 蓝紫晶彩 | [artist:fuzichoco](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/fuzichoco.webp) |
+| V4.5 · 纸感线绘 | [artist:toi8](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/toi8.webp) |
+| V4.5 · 夕照剪影 | [artist:loundraw](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/loundraw.webp) |
+| V4.5 · 半写实游戏肖像 | [artist:sakimichan](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/sakimichan.webp) |
+| V4.5 · 轻喜剧简笔 | [artist:ebifurya](https://cdn.zele.st/data/NAX/Images/danbooru-artist-tags-2-v4.5/ebifurya.webp) |
+
 ## 0.3.25 画师串
 
 在「渠道 → NAI」的画师串库或出图方案中选择画风。保留 V4.5 女角厚涂，新增以下 16 组。卡片是 OpenAI 生成的风格示意图，配方尚未在 NAI 实测。请按名称手动选择对应的 Full 模型，切换画风不会改变模型或计费档位。

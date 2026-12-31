@@ -670,8 +670,23 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
     expect(isBuiltinNaiArtist('')).toBe(false);
   });
 
+  it('NAX 只注入单画师风格，保留模型默认词与剧情构图', () => {
+    const entries = BUILTIN_NAI_ARTISTS.filter(a => a.id.startsWith('bi_nax_'));
+    expect(entries).toHaveLength(12);
+    expect(new Set(BUILTIN_NAI_ARTISTS.map(a => a.id)).size).toBe(29);
+    expect(new Set(entries.map(a => a.prompt)).size).toBe(12);
+    for (const artist of entries) {
+      expect(artist.prompt).toMatch(/^artist:[^,]+$/);
+      expect(artist.previewPath).toContain('/styles/nax-' + artist.id.slice(7) + '.webp');
+      const model = artist.name.startsWith('V5') ? 'nai-diffusion-5-full' : 'nai-diffusion-4-5-full';
+      const run = nai({ model, artist });
+      expect(fullPositivePrompt(run, 'wide shot')).toBe(artist.prompt + ', wide shot, ' + naiDefaultQualityTags(model));
+      expect(fullNegativePrompt(run)).toBe(naiDefaultUndesired(model));
+    }
+  });
+
   it('保留女角厚涂，另含 M01–M16，按版本命名并绑定媒介负面词', () => {
-    const [classic, ...media] = BUILTIN_NAI_ARTISTS;
+    const [classic, ...media] = BUILTIN_NAI_ARTISTS.filter(a => !a.id.startsWith('bi_nax_'));
     expect(classic.id).toBe('bi_nai45_classic');
     expect(classic.prompt).toBe('[[[artist:dishwasher1910]]], {{yd_(orange_maru)}}, [artist:ciloranko], [artist:sho_(sho_lwlw)], [ningen mame], year 2024');
     expect(isBuiltinNaiArtist('bi_default')).toBe(false);

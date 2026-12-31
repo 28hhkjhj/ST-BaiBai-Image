@@ -482,7 +482,32 @@ export const BUILTIN_NAI_ARTISTS: readonly NaiArtistPreset[] = [
     quality: 'no text',
     negative: withoutUndesired('nai-diffusion-4-5-full', ['film grain']),
   },
+  // NAX 单画师对照实验。仅应用画师标签，保留剧情的人数、性别与构图。
+  naxPreset('v5-huke', 'V5 · 异形暗黑概念', 'huke'),
+  naxPreset('v5-tarakanovich', 'V5 · 欧美冒险立绘', 'tarakanovich'),
+  naxPreset('v5-ryota-h', 'V5 · 荒野速写', 'ryota-h'),
+  naxPreset('v5-murata-yuusuke', 'V5 · 重甲英雄漫画', 'murata yuusuke'),
+  naxPreset('v5-yoshida-akihiko', 'V5 · 古典奇幻水彩', 'yoshida akihiko'),
+  naxPreset('v5-kim-hyung-tae', 'V5 · 韩系游戏原画', 'kim hyung tae'),
+  naxPreset('v45-lam', 'V4.5 · 黑红潮流海报', 'lam (ramdayo)'),
+  naxPreset('v45-fuzichoco', 'V4.5 · 蓝紫晶彩', 'fuzichoco'),
+  naxPreset('v45-toi8', 'V4.5 · 纸感线绘', 'toi8'),
+  naxPreset('v45-loundraw', 'V4.5 · 夕照剪影', 'loundraw'),
+  naxPreset('v45-sakimichan', 'V4.5 · 半写实游戏肖像', 'sakimichan'),
+  naxPreset('v45-ebifurya', 'V4.5 · 轻喜剧简笔', 'ebifurya'),
 ];
+
+function naxPreset(slug: string, name: string, artist: string): NaiArtistPreset {
+  const path = './styles/nax-' + slug + '.webp';
+  return {
+    id: 'bi_nax_' + slug,
+    name,
+    prompt: 'artist:' + artist,
+    quality: '',
+    negative: '',
+    previewPath: new URL(path, import.meta.url).href,
+  };
+}
 
 // 在对应 Full 默认负面词的基础上只移除与画风冲突的完整标签。
 function withoutUndesired(model: string, omit: string[]): string {
