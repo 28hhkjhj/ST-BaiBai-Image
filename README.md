@@ -22,7 +22,8 @@
 - **手动编辑与回滚**：档案随时可以手动修改、删除；每次 AI 的自动变更都有记录，一键回滚。
 - **全局角色库**：玩家角色等「哪个聊天都用同一张脸」的角色，在角色管理页一键「提升为全局」——之后所有聊天自动生效，无需重复建档。全局角色是冻结档案：AI 永远不会修改它，完全由你手动维护；某个聊天想让他不一样，复制回本聊天即可覆盖。
 
-### 🎨 出图渠道：ComfyUI 与 NovelAI
+### 🎨 出图渠道：ComfyUI、NovelAI 与中转站
+- **中转站**：支持 OpenAI Images 兼容接口。内置预设仅提供站点和模型，需自行配置 API Key。
 - **ComfyUI**：两种配置方式任选——**简易参数**模式直接选模型/LoRA、填步数等基础参数即可出图（内置 Checkpoint 系/Flux/Anima 模板，模型列表一键从 ComfyUI 拉取）；**自定义工作流**模式加载你自己的 API 工作流模板，占位符自动填充 tag、描述与尺寸，节点怎么连不用操心——**AI 会自动定位**该填哪个节点、哪些片段要保留，应用前还能预览改动。
 - **多套工作流随时切换**：常用的工作流可以各存一套、各起名字，下拉一点就换。自然语言开关与横竖尺寸都跟着工作流走——二次元底模和 Flux 之间来回切，不用再逐项改设置。
 - **固定横图 / 竖图**：尺寸旁边都有「画幅方向」：自动 / 竖屏 / 横屏。锁定后每张图都按这个方向出，AI 写提示词时也会按这个画幅去构图，不用再把横竖尺寸填成一样来凑（ComfyUI 每套工作流、NAI 每套方案各设各的）。
@@ -55,15 +56,54 @@
 
 ---
 
-## 安装
+## 安装魔改版
 
-在 SillyTavern 的「扩展 → 安装扩展」里填入本仓库地址即可：
+在 SillyTavern 的「扩展 → 安装扩展」中粘贴本仓库地址。安装完成后，从左下角的魔法棒打开柏宝绘。TauriTavern 请使用 GitHub 直连地址。
 
+```text
+https://github.com/28hhkjhj/ST-BaiBai-Image.git
 ```
-https://github.com/28hhkjhj/ST-BaiBai-Image
+
+在「渠道」选择 ComfyUI、NovelAI 或中转站，再到「设置」检查自动生成 tag 的开关。中转站用户请在「渠道 → 中转站」选择模板，点「复制为我的预设」，核对接口地址，填写自己在该站点的 API Key 后测试连接。已有自建预设继续有效。若曾使用旧版本附带的密钥，请更换并更新自己的副本。
+
+## 原版仓库与同步记录
+
+本仓库是 [28hhkjhj 的魔改版](https://github.com/28hhkjhj/ST-BaiBai-Image)，更新检测指向本仓库的 `main`。以下链接用于安装[柏宝原版](https://github.com/baibai-git/ST-BaiBai-Image)或核对上游更新。两版目录名相同，请勿用原版安装地址覆盖魔改版。
+
+- 原版直连（TauriTavern 使用此地址安装原版）　`https://github.com/baibai-git/ST-BaiBai-Image.git`
+- 原版第三方代理（无法直连 GitHub 时可选）　`https://gh-proxy.org/https://github.com/baibai-git/ST-BaiBai-Image.git`
+
+魔改版 **0.3.24** 已合并原版 **0.3.10** 的 [`65350fa`](https://github.com/baibai-git/ST-BaiBai-Image/commit/65350fa55077057fff80a38289641513ead2d11a)。NAI 的规范和思维链移到「渠道 → NAI → 提示词库」，可按方案选用。NAI 和 ComfyUI 插画方案新增出场角色策略，并修复移动端下拉菜单。魔改版保留中转站、自定义画师串、手动重试和构图引导。
+
+### 下次同步上游
+
+在魔改版的本地仓库执行。首次添加 `upstream`，已配置时用 `git remote -v` 核对地址即可。
+
+```powershell
+git remote add upstream https://github.com/baibai-git/ST-BaiBai-Image.git
 ```
 
-安装后进入「设置」页：先到「渠道」页配置出图渠道（本地 ComfyUI 或 NovelAI 账号），再确认「自动生成 tag」开关已打开，就可以开始自动配图了。设置会随 SillyTavern 保存在服务器，跨设备自动同步。
+在工作区干净时，从最新的魔改版创建同步分支。若日志为空，当前分支已包含上游提交，无需合并。
+
+```powershell
+git fetch origin main
+git fetch upstream main
+git switch -c sync/next-upstream origin/main
+git log --oneline HEAD..upstream/main
+git merge --no-ff --no-commit upstream/main
+```
+
+合并时保留魔改版的 `manifest.json` 主页和 `src/update.ts` 更新地址，核对中转站、画师串、重试和镜头引导。递增 `package.json` 的魔改版版本号，更新本节的上游提交号。用合并后的源码重建 `dist`，不要直接取原版构建产物。
+
+```powershell
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd run typecheck
+pnpm.cmd run test
+pnpm.cmd run build
+git status
+```
+
+确认版本号、构建产物和密钥检查均通过后，提交合并并更新魔改版 `main`。再次同步时请使用新的分支名。详见 [魔改版交接说明](./HANDOVER.md)。
 
 ---
 

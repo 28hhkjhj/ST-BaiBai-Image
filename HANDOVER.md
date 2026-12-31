@@ -1,12 +1,10 @@
 # 柏宝绘 · 本 fork 的改动记录与交接说明
 
-> 这份文档是**本 fork 追加的**，不是上游作者的原文。改动全部集中在「中转站（OpenAI Images
-> 兼容）生图后端」这条线上，没有动作者的既有架构。上游文档（`README.md` / `architecture.md` /
-> `DESIGN.md` / `PUBLIC_API.md`）保持原样，以便将来合并上游时冲突面最小。
+> 原版安装地址、已合并提交和后续同步步骤见 [README](./README.md#原版仓库与同步记录)。
 
 ## 1. 一句话现状
 
-本仓库 = 上游 `baibai-git/ST-BaiBai-Image`（0.3.9）+ 中转站生图后端及其修错，当前版本 **0.3.23**。
+本仓库 = 上游 `baibai-git/ST-BaiBai-Image`（0.3.10，`65350fa`）+ 中转站、画师串、重试和镜头引导，当前版本 **0.3.24**。
 装到酒馆后在「渠道」页多出一个「中转站」页签，可在多个 OpenAI Images 兼容的聚合站之间用**预设**快速切换。
 
 ## 2. 改动清单（按提交顺序，`git log b327ba2..main`）
@@ -27,13 +25,14 @@
 | 0.3.21 | 本次 | 内置画师串再补 10 条：V5 Full 6 条（韩网 N5 高复用串族：漫画人体/高饱和/厚涂/漫画描线/教堂光影/双人线稿）+ V4.5 4 条（山含风/风景人物/简约人物/指南清新少女）| 来源：2799662352/ai-image-master 的 novelai-assistant 技能（kr-high-reuse-recipes.md、artist-strings.md）与 nai4.top「绘画nai4模型」样例；只读、随版本更新 |
 | 0.3.22 | 本次 | 自动 tag 失败后加手动重试入口：失败通知可点击重试本楼；设置页「自动生成 tag」与插件题首各加「重试最近一楼 tag」；新增 latestAiStoryFloor 定位最近 AI 剧情楼 | 自动 tag 失败后以前只能回主对话重新生成才会再触发；现在直接针对当前聊天最近一层 AI 剧情楼重跑，已有 tag 时按 replace 重写（旧图保留） |
 | 0.3.23 | 本次 | 内置 ComfyUI/NAI 规范与思维链加入构图引导：景别之外必选镜头角度（from above / from below / from side / from behind / dutch angle / foreshortening），主体偏心/视线留白、前景框景与引导线、前后景层次、多人错位站位；思维链新增「镜头构图」槽位并纳入自查；选段弹窗画面要求占位提示补充构图示例 | 之前只约束景别，模型容易默认平视居中大头照；构图是「怎么拍」的一部分，不能只在提示词里偶尔出现，必须成为必填槽位 |
+| 0.3.24 | 上游 `65350fa` | 同步 NAI 提示词库、出场角色策略、移动端下拉修复，移除内置 Key | 中转站复制模板后自填 Key |
 
 （`1dc3f8e` 是纯类型标注修正，不影响产物。）
 
 ## 3. 中转站渠道怎么用
 
-**面板**：渠道页 → 「中转站」。顶部下拉切预设；内置预设只读（Key 掩码显示），点「复制为我的预设」
-即可改成自己的；用户预设可改名/改字段/删除。
+**面板**：渠道页 → 「中转站」。顶部下拉切预设；内置预设只读且不含 Key，点「复制为我的预设」
+后核对站点并填写自己的 Key；用户预设可改名/改字段/删除。
 
 **内置预设（只读、不入 settings、随插件版本更新）**：
 
@@ -60,7 +59,7 @@
 | 想改什么 | 去哪里 |
 |---|---|
 | 中转站连接三要素（地址 / Key / 模型） | `src/state/settings.ts` 的 `OpenAIPreset` / `BUILTIN_OPENAI_PRESETS` / `openaiDefaults()` / `normalizeOpenAI()` / `activeOpenAIConn()` |
-| 内置预设（换 Key、加站点） | 同上 `BUILTIN_OPENAI_PRESETS`；改完**必须**重打 dist 并升版本号 |
+| 内置预设（只加站点和模型，Key 必须留空） | 同上 `BUILTIN_OPENAI_PRESETS`；改完**必须**重打 dist 并升版本号 |
 | 出图请求怎么发 | `src/backends/openaiImages.ts`（端点拼接、`proxyFetch` 通道选择、`decodeProxyBody` 解压、`sniffImageFormat`） |
 | 后端注册与就绪判据 | `src/generate.ts`：`backendStatus()` 的 `openai` 分支、`generateImage()` 的分派分支 |
 | 渠道面板 UI | `src/pages/backend/panels/OpenAIPanel.vue`（页签注册在 `src/pages/backend/index.vue` 的 `PANELS`） |

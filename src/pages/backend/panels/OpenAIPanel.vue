@@ -17,8 +17,7 @@ import { computed, ref } from 'vue';
  * 「中转站」渠道页:OpenAI Images 兼容的聚合站(POST /v1/images/generations)。
  *
  * 连接三要素(地址 / Key / 模型)以**预设**为唯一真源:上面切预设、下面改的就是那条预设本身,
- * 不存在「面板显示的」与「出图用的」两份值。内置预设只读(随插件版本更新,换 Key 加站点不必
- * 让用户重配),要改就从它派生一条用户预设 —— 同 NAI 画师串库的口径。
+ * 内置模板仅提供站点、模型和选项。用户复制后在自己的预设中填写 Key。
  */
 const inUse = computed(() => settings.defaultBackend === 'openai');
 const active = computed(() => activeOpenAIPreset());
@@ -29,13 +28,6 @@ const userPresets = computed(() => settings.openai.presets);
 const editing = computed(
   () => settings.openai.presets.find(preset => preset.id === settings.openai.activePresetId) ?? null,
 );
-
-/** 内置预设的 Key 只做掩码展示,免得截图/录屏时整串外泄;复制成用户预设后即可见完整值。 */
-function maskKey(key: string): string {
-  if (!key) return '(未填)';
-  if (key.length <= 14) return '•'.repeat(key.length);
-  return `${key.slice(0, 10)}…${key.slice(-4)}`;
-}
 
 function addPreset(): void {
   const preset = newOpenAIPreset();
@@ -48,7 +40,7 @@ function duplicateActive(): void {
   const source = active.value;
   const copy = newOpenAIPreset(`${source.name} 副本`);
   copy.url = source.url;
-  copy.key = source.key;
+  copy.key = activeIsBuiltin.value ? '' : source.key;
   copy.model = source.model;
   copy.nsfw = source.nsfw;
   settings.openai.presets.push(copy);
@@ -123,7 +115,7 @@ async function onTestConnection(): Promise<void> {
           </div>
           <div class="bbi-field">
             <div class="bbi-field-head"><span class="bbi-field-label">API Key</span></div>
-            <input class="bbi-input" type="text" :value="maskKey(active.key)" readonly />
+            <input class="bbi-input" type="text" value="需在我的预设中填写" readonly />
           </div>
           <div class="bbi-field">
             <div class="bbi-field-head"><span class="bbi-field-label">模型名</span></div>
@@ -139,7 +131,7 @@ async function onTestConnection(): Promise<void> {
             />
           </div>
           <p class="bbi-field-hint">
-            内置预设随插件版本更新、不可编辑。要改 Key 或站点,复制一份再改。
+            内置预设不含 API Key。点「复制为我的预设」，确认站点地址后填写你在该站点的 Key。
           </p>
         </template>
 
@@ -164,7 +156,7 @@ async function onTestConnection(): Promise<void> {
           </div>
           <div class="bbi-field">
             <div class="bbi-field-head"><span class="bbi-field-label">API Key</span></div>
-            <input class="bbi-input" type="text" v-model="editing.key" placeholder="sk-..." spellcheck="false" />
+            <input class="bbi-input" type="password" v-model="editing.key" autocomplete="off" placeholder="填写当前站点的 API Key" spellcheck="false" />
           </div>
           <div class="bbi-field">
             <div class="bbi-field-head"><span class="bbi-field-label">模型名</span></div>
@@ -214,18 +206,19 @@ async function onTestConnection(): Promise<void> {
           <button
             class="bbi-btn bbi-btn-sm"
             type="button"
-            :disabled="testing"
+            :disabled="testing || !active.key.trim()"
             title="只校验地址与 Key，不会真的出图"
             @click="onTestConnection"
           >
             <Icon name="plug" :size="13" />
             {{ testing ? '连接中…' : '测试连接' }}
           </button>
-          <span v-if="inUse" class="oa-inuse"><Icon name="check" :size="13" /> 正在用中转站出图</span>
+          <span v-if="inUse" class="oa-inuse"><Icon name="check" :size="13" /> {{ active.key.trim() ? '正在用中转站出图' : '已选中转站，请先配置 API Key' }}</span>
           <button
             v-else
             class="bbi-btn bbi-btn-sm bbi-btn-primary"
             type="button"
+            :disabled="!active.key.trim()"
             title="把出图渠道切到中转站"
             @click="settings.defaultBackend = 'openai'"
           >

@@ -38,18 +38,22 @@ describe('中转站预设 · 出厂与解析', () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
   });
 
-  it('新装:我的预设为空,选中内置第一条,开箱即可出图', async () => {
+  it('新装时选择第一条模板，所有内置预设保留站点和模型且不携带密钥', async () => {
     const mod = await hydrateWithOpenAI(undefined);
     expect(mod.settings.openai.presets).toEqual([]);
     expect(mod.settings.openai.activePresetId).toBe(mod.BUILTIN_OPENAI_PRESETS[0].id);
 
     const preset = mod.activeOpenAIPreset();
     expect(preset.url).toBe(mod.BUILTIN_OPENAI_PRESETS[0].url);
-    expect(preset.key).not.toBe('');
-    expect(preset.model).not.toBe('');
+    expect(mod.activeOpenAIConn().key === '').toBe(true);
+    for (const template of mod.BUILTIN_OPENAI_PRESETS) {
+      expect(template.url).toMatch(/^https:\/\//);
+      expect(template.model.trim()).not.toBe('');
+      expect(template.key === '').toBe(true);
+    }
   });
 
-  it('内置预设不入 settings(否则换 Key 要等用户重配),但可被解析', async () => {
+  it('内置预设不入 settings,但可被解析', async () => {
     const mod = await hydrateWithOpenAI(undefined);
     expect(mod.settings.openai.presets).toHaveLength(0);
     expect(mod.isBuiltinOpenAIPreset(mod.BUILTIN_OPENAI_PRESETS[0].id)).toBe(true);
