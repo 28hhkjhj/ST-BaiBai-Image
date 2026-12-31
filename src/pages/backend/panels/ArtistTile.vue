@@ -26,6 +26,19 @@ const props = defineProps<{
 }>();
 
 const gist = computed(() => artistPromptGist(props.preset.prompt));
+
+// 每张图集按选稿册顺序排列四幅示意图，按稳定 ID 定位，不依赖列表排序。
+const mediaCover = computed(() => {
+  const match = props.builtin && /^bi_media_m(0[1-9]|1[0-6])$/.exec(props.preset.id);
+  if (!match) return null;
+  const index = Number(match[1]) - 1;
+  const sheet = Math.floor(index / 4);
+  const base = new URL('.', import.meta.url);
+  return {
+    backgroundImage: 'url(' + new URL('styles/media-' + sheet + '.webp', base).href + ')',
+    backgroundPosition: (index % 2 ? '99.5%' : '0.5%') + ' ' + (index % 4 >= 2 ? '99.5%' : '0.5%'),
+  };
+});
 </script>
 
 <template>
@@ -45,6 +58,9 @@ const gist = computed(() => artistPromptGist(props.preset.prompt));
         loading="lazy"
         decoding="async"
       />
+      <span v-else-if="mediaCover" class="at-media" :style="mediaCover">
+        <span>画风示意</span>
+      </span>
       <span v-else class="at-gist" :class="{ 'is-empty': !gist }">{{ gist || '(空)' }}</span>
       <span v-if="checked !== undefined" class="at-box" :class="{ 'is-on': checked }" aria-hidden="true">
         <Icon v-if="checked" name="check" :size="11" />
@@ -104,6 +120,25 @@ const gist = computed(() => artistPromptGist(props.preset.prompt));
 .at.is-on .at-art {
   border-color: var(--bbi-accent);
   box-shadow: 0 0 0 2px var(--bbi-accent);
+}
+.at-media {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: 202% 202%;
+}
+.at-art:has(.at-media) {
+  aspect-ratio: 1;
+}
+.at-media span {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  padding: 1px 4px;
+  font-size: 10px;
+  background: #000a;
+  color: white;
+  border-radius: 3px;
 }
 .at-img {
   display: block;

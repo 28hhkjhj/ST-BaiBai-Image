@@ -360,224 +360,134 @@ export interface NaiGenerateValues {
   size?: Orientation;
 }
 
-/**
- * 内置画师串配方:只读,**不进 settings**,改它们 = 改这里的常量、发版即生效。
- *
- * 为什么不做成「首次启动播种进 settings」:写进 settings 那一刻默认值就冻在
- * 每个用户的设备上(还随 extension_settings 跨设备同步),以后再改只能靠
- * 「与旧种子逐字节比对」的指纹迁移,每改一次背一份旧种子。内置在代码里,
- * 默认值永远跟着版本走,已安装用户的 settings 一个字节不用动。
- *
- * 口径:
- * - id 用 bi_ 前缀(用户条目恒为 art_*),永不与用户库相撞;
- * - 只读:面板不给改名/删除,要自定义走「复制」建成用户条目再改;
- * - quality/negative 随条目一起生效;留空的字段按模型回落官方词(见 NaiArtistPreset);
- * - 新用户的默认方案选中第一条(见 settings.ts 的 naiDefaults);老用户的
- *   方案各自存着 artistId,不受这里影响;
- * - 要下线某条内置配方,至少留一个版本再删:正选中它的用户会走既有
- *   「id 悬空 → 清成不使用」逻辑,画风静默变掉,需慎重。
- */
+// 选稿册第二版。画风只提供提示词，模型由出图方案决定。
+// 保留原始 ID，旧方案对女角厚涂的引用不变。
 export const BUILTIN_NAI_ARTISTS: readonly NaiArtistPreset[] = [
   {
-    id: 'bi_default',
-    name: '默认画师串',
-    prompt:
-      '0.8::nnmbpx::,0.8::artist:yalmyu::,0.1::smilesmile1312,::,  artist:sh_(shinh), 0.4::chen bin::,0.4::dayama::,healthyman,bacheally,',
-    quality: '',
-    negative: '',
-  },
-  // —— 社区实测画师串(风格 · 模型) ——
-  // 只收 V4.5 Full / V5 Full 的串(NAI3 的串在这两版上基本哑火,不再内置)。命名 = 风格 · 模型,
-  // 模型写死进名字,避免拿错版本;这些串是实测/验证过的组合,不是官方推荐。
-  //
-  // V5 Full(实测,来源:big-fat-fish-agent/danbooru-search-device 的 V5 画风匹配案例
-  //   docs/case-2026-11-15-15refs.md,2026-11-15 以 15 张同作者 V5 输出反推、逐轮目视核对):
-  //   - 权重写法 1.0::artist:名字:: 是 V5 社区格式(名字以数字结尾时 :: 前留一个空格,如 '0.3::artist:mgong520 ::')
-  //   - 换模型/换底模后权重需重调
-  {
-    id: 'bi_nai5_oily_main',
-    name: 'V5厚涂油亮(主串) · V5 Full',
-    prompt: '1.0::artist:hews::, 0.55::artist:nyantcha::, 0.35::artist:mochirong::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_oily_merunyaa',
-    name: 'V5厚涂油亮(重油版) · V5 Full',
-    prompt: '1.0::artist:hews::, 0.6::artist:merunyaa::, 0.4::artist:nyantcha::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_pale',
-    name: 'V5苍白背身 · V5 Full',
-    prompt: '1.0::artist:hews::, 0.5::artist:0haribo0 ::, 0.35::artist:harin_05::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_face_closeup',
-    name: 'V5脸部特写 · V5 Full',
-    prompt: '1.0::artist:hews::, 0.45::artist:0haribo0 ::, 0.3::artist:mignon::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_minimal',
-    name: 'V5极简双画师 · V5 Full',
-    prompt: '1.0::artist:hews::, 0.5::artist:nyantcha::',
-    quality: '',
-    negative: '',
-  },
-  // V5 Full(个人实测,来源:Tera-Dark/personal-agent-skills 的 NAI5 画师池
-  //   00_core/personal-identity-profile/references/nai5-artist-pool.md,2026-10-06/10-07 用户评分):
-  //   艺术/服装向,无 NSFW 成分;同样是 1.05::artist:name:: 社区格式
-  {
-    id: 'bi_nai5_art_stby',
-    name: 'V5常备插画串 · V5 Full',
-    prompt: '1.08::artist:qianben_shan::, 0.91::artist:ruoganzhao::, 0.76::artist:miv4t::, 0.58::artist:min_(120716)::, 0.41::artist:kieed::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_art_struct',
-    name: 'V5时尚少女 · V5 Full',
-    prompt: '1.05::artist:eteru::, 0.55::artist:banbanimi::, 0.45::artist:pekopeco::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_art_soft',
-    name: 'V5古风留白 · V5 Full',
-    prompt: '1.04::artist:qing_yan_xia::, 0.56::artist:pekopeco::, 0.48::artist:rei_(sanbonzakura)::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai5_art_stack7',
-    name: 'V5七画师混搭 · V5 Full',
-    prompt: '1.15::artist:tatatsu::, 0.86::artist:mr._owlish::, 0.69::artist:mafuin_da::, 0.57::artist:zishengtian123::, 0.48::artist:wolrero::, 0.39::artist:bochishiraita::, 0.31::artist:vlfdus_0::',
-    quality: '',
-    negative: '',
-  },
-  // V4.5 Full(社区教程样例,来源:sillytavern.iisbo.com 的酒馆 NAI 教程 2026-03):
-  //   第一串是通用二次元厚涂,后面两串是女性向(韩系/日系)
-  {
     id: 'bi_nai45_classic',
-    name: 'V4.5女角厚涂 · V4.5 Full',
+    name: 'V4.5 · 女角厚涂',
     prompt: '[[[artist:dishwasher1910]]], {{yd_(orange_maru)}}, [artist:ciloranko], [artist:sho_(sho_lwlw)], [ningen mame], year 2024',
     quality: '',
     negative: '',
   },
   {
-    id: 'bi_nai45_kr_thick',
-    name: 'V4.5韩系半厚涂(成男) · V4.5 Full',
-    prompt: '1.75::artist:john_kafka::, 1.75::artist:sso_s::, 1.50::artist:oreki_genya::, 1.25::artist:muksal::, 1.25::artist:xiang_tui_tui::, 0.95::artist:blackbox_(blackbox9158)::',
-    quality: '',
+    id: 'bi_media_m01',
+    name: 'V5 · 写实电影胶片',
+    prompt: '1.3::photorealistic ::, cinematic lighting, film grain, depth of field, 0.45::artist:guweiz ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-5-full', ['film grain']),
+  },
+  {
+    id: 'bi_media_m02',
+    name: 'V4.5 · 巴洛克油画',
+    prompt: '1.25::oil painting (medium) ::, chiaroscuro, realistic, 0.9::artist:rembrandt ::, 0.55::artist:caravaggio ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai45_kr_refined',
-    name: 'V4.5韩系精致厚涂 · V4.5 Full',
-    prompt: '1.75::artist:vyqi::, 1.75::artist:2v2wv::, 1.5::artist:kkuekkue_(chifer1958)::, 1.25::artist:xiang_tui_tui::, 0.75::artist:kuroiisana::',
-    quality: '',
-    negative: '',
+    id: 'bi_media_m03',
+    name: 'V5 · 黑色犯罪漫画',
+    prompt: 'monochrome, 1.2::ink (medium) ::, high contrast, western comics, 0.9::artist:frank miller ::, 0.6::artist:mike mignola ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-5-full', ['halftone', 'screentone']),
   },
-  // V5 Full(韩网 N5 作品集反读聚类,935 张 / 391 张带完整参数,去重得 8 个风格族,以下取其中 6 族;
-  //   来源:2799662352/ai-image-master 的 novelai-assistant 技能 kr-high-reuse-recipes.md,2026-10-09):
-  //   每个风格族里几十到上百张图复用同一段画师串,是「别人已经调好的成品」。
-  //   搭配建议:多画师时把 CFG 降一点(约 5)、步数 23–28;很多串末尾自带 -N::artist collaboration:: 抑画师合作。
   {
-    id: 'bi_nai5_manga_body',
-    name: 'V5漫画人体(复用最多) · V5 Full',
-    prompt:
-      '1.3::artist:doppel (bonnypir)::, 0.8::draw body like artist:henriiku (ahemaru) ::, 0.9::artist:yoneyama mai, c.cu, artist:iuui::, 0.4::artist:freng::, -1::artist collaboration, mosaic::',
-    quality: '',
+    id: 'bi_media_m04',
+    name: 'V4.5 · 新艺术装饰画',
+    prompt: '1.25::art nouveau ::, intricate border, flat color, 1.0::artist:alphonse mucha ::, 0.45::artist:gustav klimt ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai5_highsat',
-    name: 'V5高饱和细长身 · V5 Full',
-    prompt:
-      '0.5::artist:murata yuusuke ::, 0.5::artist:hwansang ::, artist:supernew, artist:wanke, 0.8::artist:deadflow, artist:freng::, 0.7::artist:pottsness::, 0.8::artist:yd (orange maru)::, 2::artist:uchikaze::, 0.9::artist:ciloranko::, -1.5::artist collaboration::',
-    quality: '',
+    id: 'bi_media_m05',
+    name: 'V4.5 · 水墨留白',
+    prompt: '1.3::ink wash painting ::, calligraphy brush (medium), monochrome, negative space, 0.75::artist:sesshuu touyou ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-4-5-full', ['negative space', 'blank page']),
+  },
+  {
+    id: 'bi_media_m06',
+    name: 'V5 · 浮世绘木版',
+    prompt: '1.25::ukiyo-e ::, woodblock print, limited palette, 0.9::artist:utagawa hiroshige ::, 0.55::artist:katsushika hokusai ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai5_thick_paint',
-    name: 'V5厚涂细线 · V5 Full',
-    prompt:
-      '1.5::mo_(kireinamo) ::, 0.6::rusellunt::, 0.5::artist:kunaboto::, 0.3::artist:mikozin ::, 0.8::artist:wagashi (dagashiya) ::, 0.7::artist:michiking,::, 0.9::artist:manglife ::, 0.5::artist:typehatena ::, 1.1::artist:healthyman ::, 0.7::artist:tianliang duohe fangdongye::',
-    quality: '',
+    id: 'bi_media_m07',
+    name: 'V4.5 · 印象派厚彩',
+    prompt: '1.25::impressionism ::, oil painting (medium), no lineart, 0.9::artist:claude monet ::, 0.5::artist:pierre-auguste renoir ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai5_comic_style',
-    name: 'V5漫画描线 · V5 Full',
-    prompt:
-      '-6.0::artist collaboration::, 1.1::artist:wanderjegson, artist:yoneyama mai::, 0.8::artist:queasy s::, 0.9::artist:inoue kiyoshirou::, 0.4::artist:hood (james x)::, 0.9::artist:meion::, 1.1::artist:hizuki akira::, 0.4::artist:ikuchan kaoru::, 0.3::artist:houtengeki ::, 1.1::artist:jonpei::',
-    quality: '',
+    id: 'bi_media_m08',
+    name: 'V5 · 科幻场景概念图',
+    prompt: 'science fiction, concept art, matte painting, atmospheric perspective, 0.85::artist:syd mead ::, 0.6::artist:john harris ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai5_cathedral',
-    name: 'V5教堂光影立绘 · V5 Full',
-    prompt:
-      '0.05::artist:shexyo::, 0.5::artist:inoue_kiyoshirou::, 0.75::artist:anteiru::, 1::artist:gogalking::, 1.15::artist:haze_(7h4ze)::, 1.2::artist:mx2j::, 1.5::artist:yoneyama mai::, 0.75::artist:pigeon666 ::, 0.5::artist:yesman_(cvbnyesman)::, 0.5::artist:hintobento::, 0.3::artist:takeda hiromitsu::, 0.15::artist:nyantcha::',
-    quality: '',
+    id: 'bi_media_m09',
+    name: 'V5 · 黏土定格动画',
+    prompt: '1.2::3d ::, claymation, miniature, stop motion, soft lighting, 0.75::artist:nick park ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-5-full', ['plastic skin', 'waxy skin']),
+  },
+  {
+    id: 'bi_media_m10',
+    name: 'V4.5 · 街机像素画',
+    prompt: '1.35::pixel art ::, dithering, limited palette, 16-bit, 0.9::artist:waneella ::, 0.55::artist:kirokaze ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-4-5-full', ['dithering', 'lowres']),
+  },
+  {
+    id: 'bi_media_m11',
+    name: 'V5 · 透明水彩绘本',
+    prompt: 'watercolor (medium), colored pencil (medium), traditional media, 0.9::artist:beatrix potter ::, 0.5::artist:arthur rackham ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-5-full', ['negative space', 'blank page']),
+  },
+  {
+    id: 'bi_media_m12',
+    name: 'V4.5 · 构成主义丝网印刷',
+    prompt: 'screen print, limited palette, geometric shapes, halftone, 0.9::artist:alexander rodchenko ::, 0.55::artist:el lissitzky ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-4-5-full', ['halftone', 'negative space']),
+  },
+  {
+    id: 'bi_media_m13',
+    name: 'V5 · 欧美奇幻封绘',
+    prompt: 'fantasy, painterly, dynamic angle, oil painting (medium), 0.9::artist:frank frazetta ::, 0.6::artist:boris vallejo ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai5_tavern_duo',
-    name: 'V5精细线稿双人 · V5 Full',
-    prompt:
-      '1.5::Artist:pija (pianiishimo)::, 1.2::alp, ::, 1.1::hews::, 1.5::muchi_maro, ::, 0.3::kz_oji::, 0.2::zettai_yarumoni, ::, 0.4::collagen, atte_nanakusa::, 0.6::obui::, 0.6::ahemaru::, -3::artist collaboration ::',
-    quality: '',
-    negative: '',
-  },
-  // V4.5 社区配方(来源:2799662352/ai-image-master 的 novelai-assistant artist-strings.md,
-  //   该文件声明这些串可直接用于 V4.5 Curated/Full;每条的「适用」标注见来源):
-  //   另有 nai4.top「绘画nai4模型」页给出的 nai4.5 样例串(模型:4.5 Full)
-  {
-    id: 'bi_nai45_sanhan',
-    name: 'V4.5山含风(孩童感) · V4.5',
-    prompt:
-      'artist:piromizu, artist:fajyobore, artist:QUASARCAKE, artist:ebifurya, artist:neisan, 0.4::artist:tab head::, 1.5::artist:mountain_han::',
-    quality: '',
+    id: 'bi_media_m14',
+    name: 'V4.5 · 欧洲清线漫画',
+    prompt: '1.25::ligne claire ::, flat color, clean lineart, 0.9::artist:herge ::, 0.55::artist:moebius ::',
+    quality: 'no text',
     negative: '',
   },
   {
-    id: 'bi_nai45_landscape',
-    name: 'V4.5风景人物精致 · V4.5',
-    prompt:
-      'artist:piromizu, artist:fajyobore, artist:QUASARCAKE, artist:ebifurya, artist:neisan, 0.4::artist:tab head::, 0.5::artist:yamamoto_souichirou::, 1.72::artist:sigm@::, 1.0::artist:spicy_moo::, artist:min_(120716), artist:rella',
-    quality: '',
-    negative: '',
+    id: 'bi_media_m15',
+    name: 'V5 · 黑白动作漫',
+    prompt: 'monochrome, manga, ink (medium), screentone, speed lines, 0.9::artist:inoue takehiko ::, 0.55::artist:miura kentarou ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-5-full', ['screentone', 'halftone']),
   },
   {
-    id: 'bi_nai45_koyo',
-    name: 'V4.5简约人物入门 · V4.5',
-    prompt:
-      'year 2025, [[binggong_asylum,egami]], [[[a20_(atsumaru)]]], [[hanecha1220,hagi_(ame_hagi)]], [[houraku,houraku]], [[abpart,rucaco]], 0.7::artist:na_tarapisu153 ::, 0.6::artist:ningen mame::, 0.4::artist:betabeet::, 0.6::artist:yuji (fantasia)::, 1.1::umou_(umouawa), {{mikkun_04,realistic}}::',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai45_guide_clean',
-    name: 'V4.5清新少女(指南样例) · V4.5',
-    prompt:
-      'artist:nanmokaken, artist:sho_(sho_lwlw), artist:tianliang duohe fangdongye, [artist:shiratamaco], [artist:nekoshoko], [[artist:alkemanubis]]',
-    quality: '',
-    negative: '',
-  },
-  {
-    id: 'bi_nai45_jp_watercolor',
-    name: 'V4.5日系水彩 · V4.5 Full',
-    prompt: '1.75::artist:mian_lang::, 1.75::artist:kkuekkue_(chifer1958)::, 1.5::artist:xiang_tui_tui::, 1.25::artist:yutttang::, 0.95::artist:qianben_shan::',
-    quality: '',
-    negative: '',
+    id: 'bi_media_m16',
+    name: 'V4.5 · 九十年代赛璐璐',
+    prompt: '1990s (style), anime screencap, anime coloring, retro artstyle, 0.85::artist:kawajiri yoshiaki ::, 0.55::artist:mikimoto haruhiko ::',
+    quality: 'no text',
+    negative: withoutUndesired('nai-diffusion-4-5-full', ['film grain']),
   },
 ];
+
+// 在对应 Full 默认负面词的基础上只移除与画风冲突的完整标签。
+function withoutUndesired(model: string, omit: string[]): string {
+  return naiDefaultUndesired(model).split(', ').filter(tag => !omit.includes(tag)).join(', ');
+}
 
 /** 该 id 是否是内置配方(面板据此只读化;用户条目 id 恒为 art_*,不可能撞上)。 */
 export function isBuiltinNaiArtist(id: string): boolean {

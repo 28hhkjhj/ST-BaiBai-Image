@@ -208,7 +208,7 @@ describe('内置画师串(bi_*)与新老用户', () => {
     vi.stubGlobal('window', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
   });
 
-  it('全新安装(没有任何已存设置)→ 默认启用内置「默认画师串」', async () => {
+  it('全新安装(没有任何已存设置)→ 默认启用 V5 写实电影胶片', async () => {
     // 默认只在这条路径生效:stored 整个不存在时,模块级默认值直接被写进 extension_settings。
     mocks.context = {
       extensionSettings: {},
@@ -216,7 +216,7 @@ describe('内置画师串(bi_*)与新老用户', () => {
     };
     const { hydrateSettings, settings } = await import('@/state/settings');
     await hydrateSettings();
-    expect(settings.nai.plans[0].artistId).toBe('bi_default');
+    expect(settings.nai.plans[0].artistId).toBe('bi_media_m01');
     expect(settings.nai.artistPresets).toEqual([]); // 用户库仍为空:内置条不进 settings
   });
 
@@ -235,8 +235,25 @@ describe('内置画师串(bi_*)与新老用户', () => {
   });
 
   it('选中内置条目的配置:用户库为空也不算悬空,normalize 不清掉', async () => {
-    const settings = await hydrateWithNai({ artistPresets: [], activeArtistId: 'bi_default' });
-    expect(settings.nai.plans[0].artistId).toBe('bi_default');
+    const settings = await hydrateWithNai({ artistPresets: [], activeArtistId: 'bi_nai45_classic' });
+    expect(settings.nai.plans[0].artistId).toBe('bi_nai45_classic');
+  });
+
+  it('下线串只为现用方案迁移一次，保留用户串和空选择', async () => {
+    const settings = await hydrateWithNai({
+      artistPresets: [{ id: 'art_1', name: '用户', prompt: 'test' }],
+      plans: ['bi_default', 'bi_default', 'bi_nai5_oily_main', 'art_1', ''].map(
+        (artistId, i) => ({ id: 'np_' + i, artistId }),
+      ),
+    });
+    const { artistPresets, plans } = settings.nai;
+    expect(artistPresets).toHaveLength(3);
+    expect(artistPresets[2].prompt).toContain('artist:hews');
+    expect(plans.map(p => p.artistId)).toEqual([
+      artistPresets[1].id, artistPresets[1].id, artistPresets[2].id, 'art_1', '',
+    ]);
+    const reloaded = await hydrateWithNai({ plans, artistPresets });
+    expect(reloaded.nai.artistPresets).toHaveLength(3);
   });
 
   it('bi_ 前缀但 id 不存在(内置条目下线后)→ 仍按悬空清成空串', async () => {

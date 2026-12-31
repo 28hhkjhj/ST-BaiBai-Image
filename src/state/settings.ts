@@ -1,3 +1,4 @@
+import { retiredArtists } from './retiredArtists';
 import {
   normalizeSimpleConfig,
   simpleDefaults,
@@ -1872,9 +1873,9 @@ export function newNaiPlan(name = DEFAULT_NAI_PLAN_NAME): NaiPlan {
 }
 
 function naiDefaults(): NaiSettings {
-  // 新装用户默认启用内置「默认画师串」——默认值只在这条路径生效:老用户的存量配置
+  // 新装用户默认启用与默认 V5 模型对应的「写实电影胶片」——默认值只在这条路径生效:老用户的存量配置
   // 走 normalizeNai 的迁移,没存过 activeArtistId 的就是「不使用」,不吃这个默认。
-  const plan = { ...newNaiPlan(), artistId: BUILTIN_NAI_ARTISTS[0]?.id ?? '' };
+  const plan = { ...newNaiPlan(), artistId: 'bi_media_m01' };
   return {
     // 新装即带内置官方那条:地址是必需品,空列表会让「测试连接」无处可点
     endpoints: [officialNaiEndpoint()],
@@ -2839,7 +2840,7 @@ function normalizeNai(
   // 画师串库:允许为空,故没有「恒非空」兜底(与方案库、接入点刻意不同)
   const artistPresets = Array.isArray(o.artistPresets)
     ? o.artistPresets.map(normalizeArtistPreset)
-    : def.artistPresets;
+    : [...def.artistPresets];
   // 接入点:存量 url/key 收成第一条;恒非空且必含官方条(见 migrateNaiEndpoints)
   const endpoints = migrateNaiEndpoints(o);
 
@@ -2880,6 +2881,23 @@ function normalizeNai(
   // 画师串悬空则清成空串(= 不使用):回落会给用户静默换一套画风,而下拉显示的
   // 也正是那一条(看起来就是自己设的),几乎无法排查;
   // 提示词悬空回落内置(同 ComfyUI 口径)。
+  // 不把旧库整批写入用户设置。仅迁移用到的条目，同一条在多个方案间共用。
+  const migratedArtists = new Map<string, string>();
+  for (const plan of plans) {
+    const oldId = plan.artistId;
+    const old = retiredArtists.get(oldId);
+    if (!old || artistPresets.some(a => a.id === oldId)) continue;
+    let id = migratedArtists.get(oldId);
+    if (!id) {
+      const copy = newNaiArtist('旧版 · ' + old.name);
+      copy.prompt = old.prompt;
+      artistPresets.push(copy);
+      id = copy.id;
+      migratedArtists.set(oldId, id);
+    }
+    plan.artistId = id;
+  }
+
   const vibeIdSet = new Set(vibes.map(v => v.id));
   for (const plan of plans) {
     if (!endpoints.some(e => e.id === plan.endpointId)) plan.endpointId = endpoints[0].id;

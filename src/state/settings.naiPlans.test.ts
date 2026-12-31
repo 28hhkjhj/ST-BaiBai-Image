@@ -179,7 +179,7 @@ describe('已是方案格式', () => {
       vibes: [vibe('v1'), vibe('v2')],
       plans: [
         { id: 'np_a', endpointId: 'nep_gone', artistId: 'art_gone', vibeIds: ['v2', 'v_gone', 'v2', 42] },
-        { id: 'np_b', endpointId: 'nep_official', artistId: 'bi_default', vibeIds: [] },
+        { id: 'np_b', endpointId: 'nep_official', artistId: 'bi_nai45_classic', vibeIds: [] },
         { id: 'np_c', endpointId: 'nep_a', artistId: 'art_a', vibeIds: ['v1'] },
       ],
       activePlanId: 'np_a',
@@ -187,7 +187,7 @@ describe('已是方案格式', () => {
     const [a, b, c] = settings.nai.plans;
     expect(a).toMatchObject({ endpointId: 'nep_a', artistId: '', vibeIds: ['v2'] });
     // 内置画师串不在用户库里也不算悬空;补回的官方接入点照样认得
-    expect(b).toMatchObject({ endpointId: 'nep_official', artistId: 'bi_default' });
+    expect(b).toMatchObject({ endpointId: 'nep_official', artistId: 'bi_nai45_classic' });
     expect(c).toMatchObject({ endpointId: 'nep_a', artistId: 'art_a', vibeIds: ['v1'] });
   });
 
@@ -229,8 +229,8 @@ describe('方案引用的解析', () => {
     const plan = newNaiPlan();
     plan.artistId = 'art_a';
     expect(naiArtistFor(plan)?.prompt).toBe('artist:a');
-    plan.artistId = 'bi_default';
-    expect(naiArtistFor(plan)?.id).toBe('bi_default');
+    plan.artistId = 'bi_nai45_classic';
+    expect(naiArtistFor(plan)?.id).toBe('bi_nai45_classic');
     plan.artistId = 'art_gone';
     expect(naiArtistFor(plan)).toBeNull();
     plan.artistId = '';

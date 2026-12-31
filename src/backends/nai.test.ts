@@ -665,41 +665,33 @@ describe('内置画师串配方(只读、随版本更新、不进 settings)', ()
   });
 
   it('isBuiltinNaiArtist:bi_ 前缀命中,用户条目(art_*)不命中', () => {
-    expect(isBuiltinNaiArtist('bi_default')).toBe(true);
+    expect(isBuiltinNaiArtist('bi_nai45_classic')).toBe(true);
     expect(isBuiltinNaiArtist('art_abc')).toBe(false);
     expect(isBuiltinNaiArtist('')).toBe(false);
   });
 
-  it('社区实测画师串:只收 V5 Full / V4.5 Full,名称带风格 + 模型,id 唯一且画师串非空', () => {
-    const community = BUILTIN_NAI_ARTISTS.filter(a => a.id !== 'bi_default');
-    expect(community.length).toBeGreaterThanOrEqual(10);
-    for (const a of community) {
-      // 名以「 · V5 Full / V4.5 / V4.5 Full / V4.5 Curated」结尾(命名 = 风格 · 模型)
-      expect(a.name).toMatch(/ · (?:V5 Full|V4\.5|V4\.5 Full|V4\.5 Curated)$/);
-      expect(a.id.startsWith('bi_')).toBe(true);
-      expect(a.prompt.trim()).not.toBe('');
-      // 不再有 NAI3 专用的 bi_nai3_* 旧串
-      expect(a.id.startsWith('bi_nai3_')).toBe(false);
-    }
-    // 抽查几条,防止手抄走样
-    const byId = Object.fromEntries(BUILTIN_NAI_ARTISTS.map(a => [a.id, a]));
-    expect(byId.bi_nai5_oily_main.prompt).toBe(
-      '1.0::artist:hews::, 0.55::artist:nyantcha::, 0.35::artist:mochirong::',
-    );
-    expect(byId.bi_nai5_art_stby.prompt).toBe(
-      '1.08::artist:qianben_shan::, 0.91::artist:ruoganzhao::, 0.76::artist:miv4t::, 0.58::artist:min_(120716)::, 0.41::artist:kieed::',
-    );
-    expect(byId.bi_nai45_jp_watercolor.prompt).toBe(
-      '1.75::artist:mian_lang::, 1.75::artist:kkuekkue_(chifer1958)::, 1.5::artist:xiang_tui_tui::, 1.25::artist:yutttang::, 0.95::artist:qianben_shan::',
-    );
-    expect(byId.bi_nai5_manga_body.prompt).toBe(
-      '1.3::artist:doppel (bonnypir)::, 0.8::draw body like artist:henriiku (ahemaru) ::, 0.9::artist:yoneyama mai, c.cu, artist:iuui::, 0.4::artist:freng::, -1::artist collaboration, mosaic::',
-    );
-    expect(byId.bi_nai5_thick_paint.prompt).toBe(
-      '1.5::mo_(kireinamo) ::, 0.6::rusellunt::, 0.5::artist:kunaboto::, 0.3::artist:mikozin ::, 0.8::artist:wagashi (dagashiya) ::, 0.7::artist:michiking,::, 0.9::artist:manglife ::, 0.5::artist:typehatena ::, 1.1::artist:healthyman ::, 0.7::artist:tianliang duohe fangdongye::',
-    );
-    expect(byId.bi_nai45_landscape.prompt).toContain('1.72::artist:sigm@::');
-    expect(new Set(BUILTIN_NAI_ARTISTS.map(a => a.id)).size).toBe(BUILTIN_NAI_ARTISTS.length);
+  it('保留女角厚涂，另含 M01–M16，按版本命名并绑定媒介负面词', () => {
+    const [classic, ...media] = BUILTIN_NAI_ARTISTS;
+    expect(classic.id).toBe('bi_nai45_classic');
+    expect(classic.prompt).toBe('[[[artist:dishwasher1910]]], {{yd_(orange_maru)}}, [artist:ciloranko], [artist:sho_(sho_lwlw)], [ningen mame], year 2024');
+    expect(isBuiltinNaiArtist('bi_default')).toBe(false);
+    expect(media).toHaveLength(16);
+    expect(media.filter(a => a.name.startsWith('V5 · '))).toHaveLength(8);
+    const omitted: Record<number, string[]> = {
+      1: ['film grain'], 3: ['halftone', 'screentone'], 5: ['negative space', 'blank page'],
+      9: ['plastic skin', 'waxy skin'], 10: ['dithering', 'lowres'], 11: ['negative space', 'blank page'],
+      12: ['halftone', 'negative space'], 15: ['screentone', 'halftone'], 16: ['film grain'],
+    };
+    media.forEach((artist, i) => {
+      expect(artist.id).toBe('bi_media_m' + String(i + 1).padStart(2, '0'));
+      expect(artist.name).toMatch(/^V(4\.5|5) · .+$/);
+      expect(artist.prompt).toContain('artist:');
+      const model = artist.name.startsWith('V5') ? 'nai-diffusion-5-full' : 'nai-diffusion-4-5-full';
+      const run = nai({ model, artist });
+      expect(fullPositivePrompt(run, 'river')).toBe(artist.prompt + ', river, no text');
+      const expected = naiDefaultUndesired(model).split(', ').filter(t => !omitted[i + 1]?.includes(t));
+      expect(fullNegativePrompt(run)).toBe(expected.join(', '));
+    });
   });
 });
 
